@@ -1,0 +1,16 @@
+# Super Meat Boy (US): built, booted and run by this port; no code hooks needed: the game presents at 60 fps by itself.
+NAME = "Super Meat Boy"
+ELF = "eboot.bin.elf"
+MODULES = "libc libgxm_es4 libgpu_es4 libfios2"
+TEST_FRAMES = 600         # bootstrap's headless run length (TEST_FRAMES=<n> for one run)
+# note: shipped in sce_module/ but not loaded: libult (add to MODULES if the run stubs their imports)
+
+[versions."1.00"]
+sha256 = "6a61661a5d4cebdfb4a6364e4b8129770c66c6365d22e170179a8dda0cc79d08"
+status = "supported"
+
+# hook candidates (vitarecomp hooks-scan, AUTO-GENERATED, UNVERIFIED): constants this game builds that the
+# runtime's generic IHOOKS replace. Each is a guess until a run shows its effect -- uncomment what holds.
+# frame_dt: no site found
+# aspect: no site found
+# hints (2): 1/60 (the game may have a 60 fps path)

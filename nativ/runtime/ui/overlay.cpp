@@ -1251,11 +1251,11 @@ static int toast_tokens(const char *body, ImFont *font, float fs, float cap_pad,
 }
 static void port_panel(ImDrawList *dl, float x0, float y0, float x1, float y1, float s, float a) {   /* the game's panels (launcher/index.html .panel) */
 	const auto c = [a](int r, int g, int b) { return IM_COL32(r, g, b, (int)(a * 255)); };
-	dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), c(85, 50, 74));
-	for (int i = 0; i < 5; i++) { const float x = x0 + (18 + i * 26) * s; dl->AddTriangleFilled(ImVec2(x, y0 + 1), ImVec2(x + 26 * s, y0 + 1), ImVec2(x + 2 * s, y0 - (17 - i * 2.5f) * s), c(85, 50, 74)); }   /* (the dragon's back) */
-	for (int i = 0; i < 4; i++) { const float x = x1 - (20 + i * 24) * s; dl->AddTriangleFilled(ImVec2(x, y1 - 1), ImVec2(x - 24 * s, y1 - 1), ImVec2(x - 4 * s, y1 + (15 - i * 3) * s), c(85, 50, 74)); }
-	dl->AddRectFilled(ImVec2(x0 + 16 * s, y0 + 18 * s), ImVec2(x1 - 16 * s, y1 - 16 * s), c(88, 108, 154));
-	dl->AddRect(ImVec2(x0 + 16 * s, y0 + 18 * s), ImVec2(x1 - 16 * s, y1 - 16 * s), c(58, 76, 118), 0, 0, 5 * s);
+	dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), c(26, 5, 5));
+	for (int i = 0; i < 5; i++) { const float x = x0 + (18 + i * 26) * s; dl->AddTriangleFilled(ImVec2(x, y0 + 1), ImVec2(x + 26 * s, y0 + 1), ImVec2(x + 2 * s, y0 - (17 - i * 2.5f) * s), c(26, 5, 5)); }   /* (the dragon's back) */
+	for (int i = 0; i < 4; i++) { const float x = x1 - (20 + i * 24) * s; dl->AddTriangleFilled(ImVec2(x, y1 - 1), ImVec2(x - 24 * s, y1 - 1), ImVec2(x - 4 * s, y1 + (15 - i * 3) * s), c(26, 5, 5)); }
+	dl->AddRectFilled(ImVec2(x0 + 16 * s, y0 + 18 * s), ImVec2(x1 - 16 * s, y1 - 16 * s), c(150, 18, 14));
+	dl->AddRect(ImVec2(x0 + 16 * s, y0 + 18 * s), ImVec2(x1 - 16 * s, y1 - 16 * s), c(96, 8, 8), 0, 0, 5 * s);
 }
 static void port_toasts(float w, float hgt, double t) {   /* in the game's look, top centre (the corners hold buttons) */
 	const float s = hgt / 1080.0f, z1 = 38 * s, z2 = 34 * s; ImFont *font = ImGui::GetFont(); ImDrawList *dl = ImGui::GetForegroundDrawList(); float y = 40 * s;
@@ -1440,11 +1440,11 @@ static bool osb_sheet_load(void) {
 }
 static void osb_art(ImDrawList *dl, int k, float cx, float cy, float r, float a) {   /* its circle is 84% of the picture */
 	ImFontAtlas *atlas = ImGui::GetIO().Fonts; ImFontAtlasRect t; if (!atlas->GetCustomRect(g_osb_sheet, &t)) return;
-	const ImVec2 d((t.uv1.x - t.uv0.x) / 4, (t.uv1.y - t.uv0.y) / 2), uv(t.uv0.x + (k % 4) * d.x, t.uv0.y + (k / 4) * d.y); const float s = r / 0.84f;
+	const ImVec2 d((t.uv1.x - t.uv0.x) / 4, (t.uv1.y - t.uv0.y) / OSB_ART_ROWS), uv(t.uv0.x + (k % 4) * d.x, t.uv0.y + (k / 4) * d.y); const float s = r / 0.84f;
 	dl->AddImage(atlas->TexRef, ImVec2(cx - s, cy - s), ImVec2(cx + s, cy + s), uv, ImVec2(uv.x + d.x, uv.y + d.y), IM_COL32(255, 255, 255, (int)(a * 255)));
 }
 static void build_osb_skin(ImDrawList *dl, const OsbLayout &L, unsigned held, const float knob[4]) {
-	static const struct { int c, art; } pic[] = {{OSB_CROSS, OSB_ART_JUMP}, {OSB_SQUARE, OSB_ART_ATTACK}, {OSB_CIRCLE, OSB_ART_BACK}, {OSB_R, OSB_ART_RUN}, {OSB_START, OSB_ART_PAUSE}, {OSB_MENU, OSB_ART_MENU}};
+	static const struct { int c, art; } pic[] = {{OSB_CROSS, OSB_ART_JUMP}, {OSB_SQUARE, OSB_ART_ATTACK}, {OSB_CIRCLE, OSB_ART_BACK}, {OSB_R, OSB_ART_RUN}, {OSB_START, OSB_ART_PAUSE}, {OSB_MENU, OSB_ART_MENU}, {OSB_TRIANGLE, OSB_ART_TRIANGLE}, {OSB_L, OSB_ART_L}};
 	const float al = (float)settings_float("osb_alpha", 1.0);   /* (the port's menu: 0.5..1) */
 	for (const auto &p : pic) {
 		const OsbCtrl &c = L.c[p.c]; if (c.w <= 0) continue;

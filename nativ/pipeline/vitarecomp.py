@@ -982,7 +982,7 @@ def cmd_test(g):
     # Uncharted's main thread, string compares under a lock, which no play run pays)
     frames = g.TEST_FRAMES; every = ENV.get("SHOT_EVERY") or ""
     e = game_env(g, g.TEST_ENV.split() + (ENV.get("EXTRA_ENV") or "").split(), [
-        ("RECOMP_GFX_COVERAGE", "" if ENV.get("TEST_COVERAGE") == "0" else "gfxcov.json"), ("RECOMP_TITLE", g.TITLE_ID), ("RECOMP_GAME_NAME", g.NAME), ("RECOMP_TOOLS_VERSION", tools_version()), ("RECOMP_GAME_VERSION", g.VERSION or ""), ("RECOMP_INPUT", g.TEST_INPUT),
+        ("RECOMP_GFX_COVERAGE", "" if ENV.get("TEST_COVERAGE") == "0" else "gfxcov.json"), ("RECOMP_TITLE", g.TITLE_ID), ("RECOMP_SKU_FLAG", str(licence_sku(g))), ("RECOMP_GAME_NAME", g.NAME), ("RECOMP_TOOLS_VERSION", tools_version()), ("RECOMP_GAME_VERSION", g.VERSION or ""), ("RECOMP_INPUT", g.TEST_INPUT),
         ("RECOMP_TOUCH", g.TEST_TOUCH), ("RECOMP_HEADLESS", "1"), ("RECOMP_FS", "fs"), ("RECOMP_LOG", "0"), ("RECOMP_SHOT", every or frames),
         ("RECOMP_SHOT_LAST", frames), ("RECOMP_GAPS_JSON", "gaps.json")])   # (GAPS-01: the gap counter next to test.png) (a series too ends at the test frame: it ran on to the timeout, 15 minutes for shots it had long since taken)
     with open(os.path.join(td, "test.log"), "wb") as log:
@@ -1578,7 +1578,7 @@ def cmd_export_apk(T, out, rest):
     fonts = os.path.join(ROOT, "runtime", "platform", "android", "fonts")   # (Poppins, OFL: the achievement card)
     if page_files: page_files += [(os.path.join(fonts, n), "fonts/" + n) for n in os.listdir(fonts)]
     if not page_files: die(f"export-apk: no launcher page in {page} (tools/launcher.sh)")
-    assets.append((os.path.join(page, "a", "legends.ttf"), "legends.ttf"))
+    assets.append((os.path.join(page, "a", "port.ttf"), "port.ttf"))
     env = [tuple(w.partition("=")[::2]) for w in g.RUN_ENV.split() if "=" in w]
     env += [(k, v) for k, v in play_fixed_env(g, "$FILES/shaders.txt") if k != "RECOMP_ICON"]
     if g.MODS: env.append(("RECOMP_MODULES", ",".join(f"$FILES/{m}.img" for m in g.MODS)))

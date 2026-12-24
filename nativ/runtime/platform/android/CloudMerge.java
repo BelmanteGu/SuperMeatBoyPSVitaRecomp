@@ -50,9 +50,9 @@ final class CloudMerge {
                     //noinspection ResultOfMethodCallIgnored
                     f.getParentFile().mkdirs();
                     Files.write(tmp.toPath(), union(f.isFile() ? Files.readAllBytes(f.toPath()) : null, b.toByteArray()));
-                    if (!tmp.renameTo(f)) Log.w("RaymanLegends", "could not replace " + f);
+                    if (!tmp.renameTo(f)) Log.w("SuperMeatBoy", "could not replace " + f);
                 }
             }
-        } catch (Exception e) { Log.w("RaymanLegends", "achievements after the restore", e); }
+        } catch (Exception e) { Log.w("SuperMeatBoy", "achievements after the restore", e); }
     }
 }

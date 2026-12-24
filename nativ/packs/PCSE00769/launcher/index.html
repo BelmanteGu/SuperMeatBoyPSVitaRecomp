@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- The launcher and the in-game menu of the Super Meat Boy port, drawn after the game's own menus. Every
+     picture, letter and sound comes from the player's copy (tools/port_assets.py): a/ beside this file. #ingame: the menu over the game. -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super Meat Boy</title>
+<style>
+@font-face{font-family:L;src:url(a/port.ttf)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+html.ingame,html.ingame body{background:transparent}
+#stage{position:absolute;left:0;top:0;height:1080px;transform-origin:0 0;overflow:hidden;font-family:L,sans-serif;color:#fff;font-size:42px;line-height:1.1}
+#bg{position:absolute;left:50%;top:0;width:2800px;height:1080px;margin-left:-1400px}
+#veil{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .2s;pointer-events:none}.deep #veil{opacity:.7}
+.ingame #bg,.ingame #logo,.ingame #veil,.ingame #brand,.deep #brand,.deep .chips,.deep #home{display:none}
+.it{cursor:pointer;white-space:nowrap}.hint,.foot,.chip,#brand{display:flex;align-items:center;gap:16px}
+.panel{position:absolute;left:50%;transform:translateX(-50%)}.panel h1{margin:0;font-weight:400;position:absolute;left:0;right:0;text-align:center}
+.rows{position:absolute;overflow-y:auto;scrollbar-width:none}.rows::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;cursor:pointer}.row .v{display:flex;align-items:center}.row .x{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex}.tab{cursor:pointer}.ar{flex:0 0 76px;height:64px;background:center/38px no-repeat}.ar:not(.r){transform:scaleX(-1)}.ar.end{opacity:.2}
+.bar2{flex:1;position:relative;height:30px}.bar2 i{position:absolute;left:0;top:0;bottom:0}
+.txt{position:absolute;inset:0;display:flex;flex-direction:column}.txt.mid{align-items:center;justify-content:center;text-align:center}.txt p{margin:0}
+.btn{cursor:pointer}.foot{position:absolute;display:none;cursor:pointer}.deep .foot{display:flex}.foot>div{display:flex;align-items:center;gap:14px}.foot img,.hint img{width:52px;height:52px}
+.prog{overflow:hidden}.prog i{display:block;height:100%;width:0}
+.tro{display:flex;align-items:center;gap:20px}.tro img{width:92px;height:92px}.tro.no img{filter:grayscale(1) brightness(.5)}.tro div{flex:1;min-width:0}.tro b,.tro small{display:block;font-weight:400;overflow:hidden;text-overflow:ellipsis}.tro b{white-space:nowrap}.tro em{font-style:normal}
+.chips{position:absolute;display:flex}.chip b{font-weight:400}#brand{position:absolute;cursor:pointer}#brand img{border-radius:50%}
+.ck{width:30px;height:30px}
+/* ---- Super Meat Boy: his face on the red, the black board and its white arrow; a screen is a black slab between two grey strips */
+#logo{position:absolute;left:50%;top:26px;width:1370px;margin-left:-690px}.deep #logo{opacity:.3}
+#board{position:absolute;left:50%;margin-left:85px;top:348px;width:812px;height:612px;background:#000;clip-path:polygon(0 0,99.7% 0,100% 100%,.2% 99.7%)}
+.deep #board,.t-start #board,.t-load #board,.t-start .hint,.t-load .hint{display:none}#home{position:absolute;left:50%;margin-left:85px;top:362px;width:800px;font-size:47px}
+.it{position:relative;display:block;height:84px;line-height:84px;padding-left:58px;color:#fff}
+.on>.it{padding-left:76px}.on>.it:before{content:"";position:absolute;left:6px;top:19px;width:46px;height:46px;background:url(a/arrow.png) center/contain no-repeat;animation:nudge .5s steps(2) infinite}@keyframes nudge{50%{transform:translateX(6px)}}
+.hint{position:absolute;left:50%;margin-left:162px;top:884px;font-size:42px;cursor:pointer}.deep .hint{display:none}
+.chips{left:calc(60px + env(safe-area-inset-left));bottom:20px;gap:60px;font-size:30px;height:40px}.chip b{color:#ff3b30}
+#brand{right:calc(60px + env(safe-area-inset-right));bottom:12px;font-size:28px}#brand img{width:52px;height:52px}
+.panel{background:#000;clip-path:polygon(0 .4%,99.8% 0,100% 100%,.3% 99.6%)}.panel h1{top:0;left:26px;right:26px;height:100px;line-height:66px;border:solid transparent;border-width:18px 22px;border-image:url(a/strip.png) 40 50 fill stretch;color:#000;font-size:48px;overflow:hidden}
+.panel .in{position:absolute;left:26px;right:26px;top:112px;bottom:14px}
+.p-opts,.p-ach{top:60px!important;height:850px!important;width:1500px!important}
+.tabs{gap:10px;justify-content:center;height:66px}.tab{padding:0 26px;line-height:62px;font-size:36px;color:#8f8f8f}.tab.cur{color:#000;background:#fff}.tab.on{background:#ff3b30;color:#fff}
+.rows{left:0;right:0;top:78px;bottom:72px}.row{height:76px;padding:0 10px 0 66px;font-size:36px;color:#a9a9a9;position:relative}.row .n{flex:1}.row .v{width:620px}
+.row.on,.tro.on{background:#2e2a28;color:#fff}.row.on:before,.tro.on:before{content:"";position:absolute;left:12px;top:50%;margin-top:-20px;width:40px;height:40px;background:url(a/arrow.png) center/contain no-repeat}
+.ar{background-image:url(a/arrow.png)}.row:not(.on) .ar{opacity:.35}.row .ar.end{opacity:0}
+.bar2{background:#3a3634}.bar2 i{background:#c80000}.ck{border:4px solid #fff}.ck.y{background:#c80000}
+.desc{position:absolute;left:0;right:0;bottom:0;height:62px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:25px;color:#ff5a4d}
+.txt{padding:20px 40px;gap:26px;font-size:36px;line-height:1.35}.txt .w{color:#b9b9b9}.txt .it{padding:0 76px;height:80px;line-height:80px;font-size:44px;color:#a9a9a9}.txt .on>.it{color:#fff}
+.btn{position:relative;padding:2px 20px;border:solid transparent;border-width:18px 22px;font-size:40px;background:#2e2a28;color:#a9a9a9}.btn.on{border:solid transparent;border-width:18px 22px;border-image:url(a/strip.png) 40 50 fill stretch;color:#000}
+.foot{left:50%;transform:translateX(-50%);bottom:52px;width:1548px;height:92px;padding:0 24px;gap:70px;border:solid transparent;border-width:18px 22px;border-image:url(a/strip.png) 40 50 fill stretch;color:#000;font-size:44px}
+.prog{width:1000px;height:50px;background:#2e2a28}.prog i{background:#c80000}
+.tro{position:relative;height:124px;padding:0 20px 0 66px;color:#a9a9a9}.tro b{font-size:33px;color:#fff}.tro small{font-size:24px;line-height:1.25;max-height:2.5em}.tro.no b{color:#8f8f8f}.tro em{font-size:24px;text-align:right;color:#ff5a4d}
+.p-ach .rows{top:0;bottom:0}
+</style></head><body>
+<div id="stage"><img id="bg" src="a/bg.jpg"><div id="veil"></div>
+<img id="logo" src="a/logo.png"><div id="board"></div><div id="home" class="sp"></div><div class="hint" id="fh"><img src="a/x.png"><span></span></div><div class="chips" id="chips"></div>
+<div id="brand"><img src="a/canal.jpg"><span>Projeto Belmante</span></div><div id="view"></div>
+<div class="foot"><div id="fa"><img src="a/x.png"><span></span></div><div id="fb"><img src="a/o.png"><span></span></div></div></div>
+<script>
+'use strict';
+const PT={play:'Jogar',cont:'Continuar',lan:'Rede local',ach:'Conquistas',opts:'Opções',files:'Arquivos do jogo',quit:'Sair',back:'Voltar',ok:'Escolher',change:'Mudar',repick:'Trocar o arquivo do jogo',
+ t_ctl:'Controles',t_vid:'Vídeo',t_snd:'Som',t_game:'Jogo',resume:'Voltar ao jogo',leave:'Sair para o início',menu:'Menu',
+ osb:'Botões na tela',osb_size:'Tamanho dos botões',osb_alpha:'Opacidade',osb_run:'Correr',gyro:'Giroscópio',gyro_sens:'Sensibilidade do giro',
+ render_scale:'Resolução',frame_gen:'Quadros por segundo',aspect:'Tela',osd:'Mostrar FPS',post_aa:'Suavizar bordas',sharpen:'Nitidez',driver:'Driver da GPU',
+ volume:'Volume',game_lang:'Idioma do jogo',player_name:'Seu nome na rede',cloud:'Nuvem StationZ',logs:'Salvar registro de erros',
+ auto:'Automático',on:'Sempre',off:'Nunca',S:'Pequeno',M:'Médio',L:'Grande',toggle:'Alternar',hold:'Segurar',yes:'Ligado',no:'Desligado',fit:'Original 16:9',stretch:'Esticada',fill:'Preencher',
+ f60:'60',f120:'120 (quadros gerados)',weak:'60 (tela de 60 Hz)',sys:'Do sistema',open:'Abrir',
+ d_osb:'Automático: somem quando um controle é conectado.',d_osb_size:'Tamanho do direcional e dos botões.',d_osb_alpha:'Quanto os botões cobrem o jogo.',d_osb_run:'Alternar: um toque liga a corrida, outro desliga.',
+ d_gyro:'Use o movimento do celular onde o Vita usava.',d_gyro_sens:'Quanto a imagem responde ao movimento.',d_render_scale:'Automático usa a maior que o celular aguenta a 60 fps. 544p é a do PS Vita.',
+ d_frame_gen:'O jogo roda a 60. Em telas de 120 Hz, o porte cria um quadro entre dois.',d_aspect:'Esticada ocupa a tela toda do celular.',d_osd:'Mostra os quadros por segundo no canto.',d_post_aa:'Bordas mais lisas, com um pouco mais de GPU.',d_sharpen:'Realça os traços do desenho.',
+ d_driver:'Para Adreno, Mali e Xclipse. Deixe no do sistema se não tiver um driver próprio.',d_volume:'Volume geral do jogo.',d_game_lang:'Vale na próxima vez que o jogo abrir.',d_player_name:'Como os outros jogadores veem você na rede local.',
+ d_cloud:'Leva seu progresso e suas conquistas para a nuvem.',d_logs:'Um arquivo para mandar se algo der errado.',
+ need1:'Use sua própria cópia de Super Meat Boy.',need2:'Escolha o arquivo de dados do jogo. Ele é lido aqui no celular; nada é baixado.',pick:'Escolher arquivo do jogo',importing:'Preparando os arquivos do jogo',keep:'Só é preciso fazer isso uma vez.',
+ none:'As conquistas aparecem aqui depois que você abrir o jogo pela primeira vez.',hidden:'Conquista secreta',hidden2:'Continue jogando para descobrir.',unl:'conquistadas',grades:['','Platina','Ouro','Prata','Bronze'],
+ impdrv:'Importar driver (.zip)',cloudoff:'StationZ não instalado',cloudon:'Sincronizado',leave1:'Sair do jogo?',leave2:'O que o jogo ainda não salvou será perdido.',stay:'Ficar'};
+const EN={play:'Play',cont:'Continue',lan:'Local network',ach:'Achievements',opts:'Options',files:'Game files',quit:'Quit',back:'Back',ok:'Choose',change:'Change',repick:'Replace the game file',
+ t_ctl:'Controls',t_vid:'Video',t_snd:'Sound',t_game:'Game',resume:'Back to the game',leave:'Exit to the start',menu:'Menu',
+ osb:'On-screen buttons',osb_size:'Button size',osb_alpha:'Opacity',osb_run:'Run',gyro:'Gyroscope',gyro_sens:'Gyro sensitivity',
+ render_scale:'Resolution',frame_gen:'Frames per second',aspect:'Screen',osd:'Show FPS',post_aa:'Smooth edges',sharpen:'Sharpness',driver:'GPU driver',
+ volume:'Volume',game_lang:'Game language',player_name:'Your network name',cloud:'StationZ cloud',logs:'Save the error log',
+ auto:'Automatic',on:'Always',off:'Never',S:'Small',M:'Medium',L:'Large',toggle:'Toggle',hold:'Hold',yes:'On',no:'Off',fit:'Original 16:9',stretch:'Stretched',fill:'Fill',
+ f60:'60',f120:'120 (generated frames)',weak:'60 (60 Hz screen)',sys:'System',open:'Open',
+ d_osb:'Automatic: they hide when a controller is connected.',d_osb_size:'Size of the stick and the buttons.',d_osb_alpha:'How much the buttons cover the game.',d_osb_run:'Toggle: one tap starts running, another stops.',
+ d_gyro:'Move the phone where the Vita used motion.',d_gyro_sens:'How much the picture follows the motion.',d_render_scale:'Automatic uses the highest your phone holds at 60 fps. 544p is the PS Vita\'s.',
+ d_frame_gen:'The game runs at 60. On 120 Hz screens the port makes a frame in between.',d_aspect:'Stretched covers the whole phone screen.',d_osd:'Shows the frames per second in the corner.',d_post_aa:'Smoother edges for a little more GPU work.',d_sharpen:'Brings out the drawing\'s lines.',
+ d_driver:'For Adreno, Mali and Xclipse. Keep the system one if you have no driver of your own.',d_volume:'The game\'s overall volume.',d_game_lang:'Applies the next time the game opens.',d_player_name:'How other players see you on the local network.',
+ d_cloud:'Takes your progress and achievements to the cloud.',d_logs:'A file to send if something goes wrong.',
+ need1:'Use your own copy of Super Meat Boy.',need2:'Choose the game\'s data file. It is read on this phone; nothing is downloaded.',pick:'Choose the game file',importing:'Preparing the game files',keep:'This is needed only once.',
+ none:'Achievements show here after you open the game for the first time.',hidden:'Secret achievement',hidden2:'Keep playing to find out.',unl:'unlocked',grades:['','Platinum','Gold','Silver','Bronze'],
+ impdrv:'Import a driver (.zip)',cloudoff:'StationZ is not installed',cloudon:'Synced',leave1:'Leave the game?',leave2:'Anything the game has not saved yet will be lost.',stay:'Stay'};
+const T=/^pt/i.test(navigator.language)?PT:EN, $=s=>document.querySelector(s);
+/* ---- the phone (Port, from the app), or stand-ins for the model on a PC */
+const DEMO={hasGame:!/nogame/.test(location.hash),progress:0,hz:120,wifi:'192.168.0.10',cloud:'ok',played:true,drivers:[],driver:'',settings:{},
+ trophies:[['Medalha de exemplo','Só aparece no modelo do PC',4,1],['Outra medalha','Uma descrição mais comprida, para ver a quebra da linha',3,1],['Mais uma','Ainda não conquistada',2,0],['','',3,0,1],['Quinta','Texto',4,0]].map((a,i)=>({id:i,name:a[0],text:a[1],grade:a[2],on:a[3],hidden:a[4]||0,icon:'a/icon.png',when:a[3]?'24/12/2026':''}))};
+const P=window.Port; let S=P?JSON.parse(P.state()):DEMO; const ING=/ingame/.test(location.hash); if(ING){document.body.classList.add('ingame');document.documentElement.classList.add('ingame')}
+const call=(f,...a)=>P&&P[f]?P[f](...a):console.log('port',f,a);
+/* ---- sounds */
+const snd={};for(const n of['move','ok','back','check'])(snd[n]=new Audio('a/'+n+'.ogg')).volume=.6;
+const fx=n=>{const s=snd[n];if(!s)return;try{s.currentTime=0;s.play().catch(()=>{})}catch(e){}};
+const music=new Audio('a/music.ogg');music.loop=true;music.volume=.55;const startMusic=()=>{if(!ING&&music.paused&&!document.hidden)music.play().catch(()=>{})};
+addEventListener('pointerdown',startMusic,{passive:true});document.addEventListener('visibilitychange',()=>document.hidden?music.pause():startMusic());
+/* ---- options: key, how its values read. They are the runtime's own setting names (settings.ini) */
+const LANGS=[['auto',null],['en_us','English'],['fr','Français'],['de','Deutsch'],['es','Español'],['it','Italiano'],['pt','Português'],['nl','Nederlands'],['ru','Русский'],['ja','日本語']];
+const OPT={ctl:[['osb',[['auto','auto'],['on','on'],['off','off']]],['osb_size',[['0.8','S'],['1','M'],['1.2','L']],'1'],['osb_alpha',[['0.5',,'50%'],['0.75',,'75%'],['1',,'100%']],'1'],['osb_run',[['toggle','toggle'],['hold','hold']]]],
+ vid:[['render_scale',[['0','auto'],['1',,'544p'],['1.25',,'680p'],['1.5',,'816p'],['2',,'1088p'],['3',,'1632p']],'0'],['frame_gen',()=>S.hz>=110?[['0','f60'],['1','f120']]:[['0','weak']],'0'],['aspect',[['fit','fit'],['stretch','stretch'],['fill','fill']]],['osd','bool','0'],['post_aa','bool','0'],['sharpen',[['0','no'],['0.35',,'35%'],['0.7',,'70%']],'0'],['driver','act']],
+ snd:[['volume','slide','1']],game:[['game_lang',LANGS.map(l=>[l[0],l[1]?undefined:'auto',l[1]])],['cloud','act'],['logs','act']]};
+const val=(k,d)=>S.settings[k]!==undefined&&S.settings[k]!==''?S.settings[k]:d;
+function setv(k,v){S.settings[k]=String(v);call('set',k,String(v))}
+const list=o=>typeof o[1]==='function'?o[1]():o[1];
+/* ---- screens */
+let scr='home',sel=0,tab='ctl',onTabs=false,back=[];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function panel(title,w,h,top,inner){return`<div class="panel show p-${scr}" style="width:${w}px;height:${h}px;top:${top}px"><h1>${title}</h1><div class="in">${inner}</div></div>`}
+const HOME=()=>[['play',S.played?T.cont:T.play],['ach',T.ach],['opts',T.opts],['files',T.files],['quit',T.quit]];
+const ING_M=()=>[['close',T.resume],['opts',T.opts],['ach',T.ach],['leave',T.leave]];
+const FILES=()=>[['pick',T.repick],['driver',T.driver],['logs',T.logs]];
+let items=[],lastScr='';
+function draw(){
+ const v=$('#view'),keep=scr+tab===lastScr,same=scr===lastShown,old=same?null:v.querySelector('.panel');lastShown=scr;lastScr=scr+tab;document.body.classList.remove('t-start','t-load');document.body.classList.add('t-'+scr);document.body.classList.toggle('deep',scr!='home'&&scr!='start'&&scr!='load'||ING);for(const k of['opts','ach','files','driver','leave','home'])document.body.classList.toggle('t-'+k,k==scr);
+ $('#home').innerHTML='';$('#chips').innerHTML='';items=[];let h='';
+ if(!ING&&S.hasGame&&scr=='home'){items=HOME();$('#home').innerHTML=items.map((m,i)=>`<div class="${i==sel?'on':''}"><span class="it" data-i="${i}">${m[1]}</span></div>`).join('');
+  const n=S.trophies.filter(t=>t.on).length;$('#chips').innerHTML=(S.trophies.length?`<div class="chip">${T.ach} <b>${n}/${S.trophies.length}</b></div>`:'')+(S.cloud=='ok'?`<div class="chip">StationZ <b>${T.cloudon}</b></div>`:'')}
+ else if(scr=='home'&&ING){items=ING_M();h=panel(T.menu,860,540,250,`<div class="txt mid"><div class="sp">${items.map((m,i)=>`<div class="${i==sel?'on':''}"><span class="it" data-i="${i}">${m[1]}</span></div>`).join('')}</div></div>`)}
+ else if(scr=='start'){items=[['pick',T.pick]];h=panel('Super Meat Boy',1180,400,560,`<div class="txt mid"><p>${T.need1}</p><p class="w" >${T.need2}</p>${S.error?`<p style="color:#ff5a4d">${esc(S.error)}</p>`:''}<span class="btn on" data-i="0">${T.pick}</span></div>`)}
+ else if(scr=='load'){h=panel(T.importing,1180,330,600,`<div class="txt mid"><div class="prog"><i id="pb" style="width:${S.progress/10}%"></i></div><p class="w">${T.keep}</p></div>`)}
+ else if(scr=='ach'){items=S.trophies.map(t=>['t',t]);const n=S.trophies.filter(t=>t.on).length;h=panel(`${T.ach}${S.trophies.length?` · ${n}/${S.trophies.length} ${T.unl}`:''}`,1420,800,130,S.trophies.length?`<div class="rows" style="top:14px;bottom:14px">${S.trophies.map((t,i)=>{const s=t.hidden&&!t.on;return`<div class="tro ${t.on?'':'no'} ${i==sel?'on':''}" data-i="${i}"><img src="${t.icon}" loading="lazy"><div><b>${esc(s?T.hidden:t.name)}</b><small>${esc(s?T.hidden2:t.text)}</small></div><em>${T.grades[t.grade]||''}${t.when?'<br>'+esc(t.when):''}</em></div>`}).join('')}</div>`:`<div class="txt mid"><p>${T.none}</p></div>`)}
+ else if(scr=='files'){items=FILES();h=panel(T.files,1180,430,330,`<div class="txt mid"><div class="sp">${items.map((m,i)=>`<div class="${i==sel?'on':''}"><span class="it" data-i="${i}">${m[1]}</span></div>`).join('')}</div>${S.note?`<p class="w" >${esc(S.note)}</p>`:''}</div>`)}
+ else if(scr=='driver'){items=[['drv',T.sys,''],...S.drivers.map(d=>['drv',d.label,d.id]),['drvimp',T.impdrv]];h=panel(T.driver,1180,620,220,`<div class="rows" style="top:20px">${items.map((m,i)=>`<div class="row ${i==sel?'on':''}" data-i="${i}"><span class="n">${esc(m[1])}</span>${m[0]=='drv'?`<span class="ck ${(S.driver||'')==m[2]?'y':''}"></span>`:''}</div>`).join('')}</div><div class="desc">${esc(S.note||T.d_driver)}</div>`)}
+ else if(scr=='leave'){items=[['stay',T.stay],['toLauncher',T.leave]];h=panel(T.leave1,1000,360,340,`<div class="txt mid"><p>${T.leave2}</p><div style="display:flex;gap:44px">${items.map((m,i)=>`<span class="btn ${i==sel?'on':''}" data-i="${i}">${m[1]}</span>`).join('')}</div></div>`)}
+ else if(scr=='opts'){const O=OPT[tab].filter(o=>!(ING&&(o[0]=='driver'||o[0]=='logs'||o[0]=='cloud')));items=O;const cur=O[sel]||O[0];
+  h=panel(T.opts,1420,800,130,`<div class="tabs">${Object.keys(OPT).map(k=>`<span class="tab ${k==tab?'cur':''} ${k==tab&&onTabs?'on':''}" data-t="${k}">${T['t_'+k]}</span>`).join('')}</div><div class="rows">${O.map((o,i)=>`<div class="row ${i==sel&&!onTabs?'on':''}" data-i="${i}"><span class="n">${T[o[0]]}</span>${valHtml(o,i)}</div>`).join('')}</div><div class="desc">${T['d_'+cur[0]]}</div>`)}
+ v.innerHTML=h;if(old){old.className='panel gone';v.appendChild(old);setTimeout(()=>old.remove(),170)}if(same)v.querySelectorAll('.show').forEach(e=>e.classList.remove('show'));
+ const on=v.querySelector('.rows .on');if(on){const r=v.querySelector('.rows');if(keep)r.scrollTop=scroll;const a=on.offsetTop,b=a+on.offsetHeight;if(b+20>r.scrollTop+r.clientHeight)r.scrollTop=b+20-r.clientHeight;if(a-20<r.scrollTop)r.scrollTop=a-20;scroll=r.scrollTop;r.onscroll=()=>scroll=r.scrollTop}
+ $('#fb span').textContent=scr=='home'?T.resume:T.back;$('#fa span').textContent=scr=='opts'?T.change:T.ok;$('#fh span').textContent=T.ok;$('#fa').style.display=scr=='ach'?'none':'';const nm=$('#nm');if(nm)nm.onchange=()=>setv('player_name',nm.value.trim())}
+let scroll=0,lastShown='';
+function valHtml(o,i){const k=o[0],t=o[1];
+ if(t=='bool'){const y=val(k,o[2])>0;return`<span class="v"><span class="ar ${y?'':'end'}" data-d="-1"></span><span class="x">${y?T.yes:T.no}</span><span class="ar r ${y?'end':''}" data-d="1"></span></span>`}
+ if(t=='slide'){const p=Math.round(val(k,o[2])*100);return`<span class="v"><span class="ar" data-d="-1"></span><b class="bar2" data-s="${i}"><i style="width:calc(${p}% - ${p/100*0}px)"></i></b><span class="ar r" data-d="1"></span><span class="pc" style="flex:0 0 116px;text-align:right">${p}%</span></span>`}
+ if(t=='text')return`<span class="v"><input id="nm" maxlength="12" value="${esc(val(k,''))}" placeholder="Player"></span>`;
+ if(t=='act')return`<span class="v"><span class="x">${esc(k=='driver'?(S.drivers.find(d=>d.id==S.driver)||{label:T.sys}).label:k=='cloud'?(S.cloud=='none'?T.cloudoff:T.open):T.open)}</span></span>`;
+ const L=list(o),c=Math.max(0,L.findIndex(x=>x[0]==val(k,o[2]??L[0][0])));return`<span class="v"><span class="ar ${c?'':'end'}" data-d="-1"></span><span class="x">${L[c][1]?T[L[c][1]]:L[c][2]}</span><span class="ar r ${c<L.length-1?'':'end'}" data-d="1"></span></span>`}
+function step(d,wrap){const o=items[sel];if(!o)return;const k=o[0],t=o[1];if(t=='act')return act(k);if(t=='text'){$('#nm').focus();return}
+ if(t=='bool')setv(k,val(k,o[2])>0?0:1);else if(t=='slide')setv(k,Math.min(1,Math.max(0,Math.round(val(k,o[2])*20+d)/20)));
+ else{const L=list(o);let c=Math.max(0,L.findIndex(x=>x[0]==val(k,o[2]??L[0][0])))+d;if(wrap)c=(c+L.length)%L.length;if(c<0||c>=L.length)return;setv(k,L[c][0])}fx('check');draw()}
+function go(s){back.push([scr,sel]);scr=s;sel=0;scroll=0;onTabs=false;S.note='';fx('ok');draw()}
+function home(){scr=S.busy?'load':!S.hasGame&&!ING?'start':'home';sel=0;back=[];draw()}
+function goBack(){if(scr=='home'||scr=='start'||scr=='load'){if(ING){fx('back');call('close')}return !ING&&scr!='load'?0:1}const b=back.pop()||['home',0];scr=b[0];sel=b[1];S.note='';fx('back');draw();return 1}
+function act(k,a){({play(){fx('ok');music.pause();call('play')},cont(){},quit(){call('quit')},pick(){fx('ok');call('pickGame')},ach(){go('ach')},opts(){go('opts')},files(){go('files')},driver(){go('driver')},
+ cloud(){fx('ok');call('cloud')},logs(){fx('ok');call('logs')},drv(){fx('check');S.driver=a;call('setDriver',a);draw()},drvimp(){fx('ok');call('pickDriver')},close(){fx('ok');call('close')},leave(){go('leave')},stay(){goBack()},toLauncher(){call('toLauncher')},t(){}}[k]||(()=>{}))()}
+function nav(d){if(document.activeElement&&document.activeElement.id=='nm'){if(d=='back'||d=='ok'){document.activeElement.blur();draw()}return}
+ startMusic();const n=items.length;if(d=='back')return goBack();
+ if(scr=='opts'){const K=Object.keys(OPT);if(d=='l1'||d=='r1'||onTabs&&(d=='left'||d=='right')){tab=K[(K.indexOf(tab)+(d=='r1'||d=='right'?1:K.length-1))%K.length];sel=0;scroll=0;fx('move');return draw()}
+  if(onTabs){if(d=='down'||d=='ok'){onTabs=false;sel=0;fx('move');draw()}return}
+  if(d=='left')return step(-1);if(d=='right')return step(1);if(d=='ok')return step(1,1);if(d=='up'&&sel==0){onTabs=true;fx('move');return draw()}}
+ if(d=='ok'){const m=items[sel];if(m)act(m[0],m[2]);return}if(!n)return;
+ const dn=d=='down'||d=='right',s=scr=='ach'||scr=='opts'?Math.min(n-1,Math.max(0,sel+(dn?1:-1))):(sel+(dn?1:n-1))%n;if(s!=sel){sel=s;fx('move');draw()}}
+addEventListener('keydown',e=>{const d={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back',q:'l1',e:'r1'}[e.key];if(!d||e.target.id=='nm'&&!/ok|back/.test(d))return;e.preventDefault();nav(d)});
+$('#stage').addEventListener('click',e=>{const q=s=>e.target.closest(s);let x;if(q('input'))return;if(q('#fb'))return goBack();if(q('#fa')||q('#fh'))return nav('ok');if(q('#brand'))return call('link');
+ if(x=q('[data-t]')){tab=x.dataset.t;sel=0;scroll=0;onTabs=false;fx('move');return draw()}
+ if(x=q('[data-s]')){const r=x.getBoundingClientRect();sel=+x.dataset.s;setv(items[sel][0],Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*20)/20);fx('check');return draw()}
+ if(x=q('[data-i]')){const i=+x.dataset.i,a=q('[data-d]');sel=i;onTabs=false;if(scr=='opts')return step(a?+a.dataset.d:1,!a);if(scr=='ach')return draw();act(items[i][0],items[i][2]);if(/home|files/.test(scr))draw()}});
+/* what the app tells: {progress}, {hasGame}, {note}, … merged into the state */
+window.onPort=o=>{const was=S.hasGame,busy=S.busy;Object.assign(S,o);if('progress'in o&&scr=='load'&&S.busy){const b=$('#pb');if(b)b.style.width=S.progress/10+'%';return}if(was!=S.hasGame||busy!=S.busy)home();else draw()};
+window.nav=nav;
+/* the menu over the game, shown again: fresh state, first line */
+window.opened=()=>{S=JSON.parse(P.state());home()};
+function fit(){const s=innerHeight/1080,w=Math.max(1500,innerWidth/s),k=innerWidth/w,st=$('#stage');st.style.width=w+'px';st.style.transform=`scale(${k})`;st.style.top=(innerHeight-1080*k)/2+'px'}
+addEventListener('resize',fit);fit();home();const m=/s=(\w+)(?:,(\w+))?/.exec(location.hash);if(m){scr=m[1];if(m[2])tab=m[2];draw()}
+</script></body></html>

@@ -2139,7 +2139,7 @@ static int present_nosync(void) { static int v = -1; if (v < 0) { const char *e 
 static void render_scale_init(void) {
 	static int done; if (done) return; done = 1;
 	const char *e = getenv("RECOMP_RENDER_SCALE"); const double f = e ? atof(e) : settings_float("render_scale", RSCALE_DEFAULT); int n = (int)(f * SCU + 0.5);   /* the environment over the game's settings.ini */
-	rscale_auto = f <= 0; if (rscale_auto) n = SCU + SCU / 4;   /* (a start between the two ends) */
+	rscale_auto = f <= 0; if (rscale_auto) n = SCU;   /* (a start at the Vita's own size, 60 from the first scene; it goes up from there) */
 	if (n < SCU) n = SCU; if (n > RSCALE_MAX * SCU) n = RSCALE_MAX * SCU;
 	if (getenv("RECOMP_GFX_CHECK")) n = SCU;
 	rscale = n; rscale_x = want_rscale_x(n); metrics_set_render_scale((n + SCU - 1) / SCU);
@@ -7170,7 +7170,7 @@ static void auto_scale(void) {
 	const int cur = rscale; int n = cur;
 	static int log = -1; if (log < 0) log = getenv("RECOMP_AUTO_SCALE_LOG") != 0;
 	if (log) fprintf(stderr, "    auto scale: %gx, %.1f fps, GPU busy %.0f%%, good %d bad %d\n", (double)cur / SCU, fps, busy * 100, good, bad);
-	if (fps < 58 && busy > 0.92) { good = 0; bad++; } else { bad = 0; good = fps >= 59 && busy < 0.95 ? good + 1 : 0; }
+	if (fps < 59.5 && busy > 0.92) { good = 0; bad++; } else { bad = 0; good = fps >= 59.5 && busy < 0.95 ? good + 1 : 0; }   /* (58 to 59 was neither: Spelunky's caves stayed at 58.6 with the GPU full) */
 	if (bad >= 2 || (bad && fps < 45)) {
 		n = (int)(cur * sqrt(fps / 60)); if (n >= cur) n = cur - 1; if (n < SCU) n = SCU;
 		if (n < cur) { hold[cur] = !hold[cur] ? 45 : hold[cur] >= 180 ? 360 : hold[cur] * 2; blocked[cur] = now + hold[cur] * 1000000ull; }

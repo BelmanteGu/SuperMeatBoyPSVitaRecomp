@@ -42,7 +42,7 @@ import java.util.Map;
 
 @SuppressLint({"SetJavaScriptEnabled", "ViewConstructor"})
 final class GamePage extends WebView {
-    private static final String TAG = "RaymanLegends", HOST = "legends.port";
+    private static final String TAG = "SuperMeatBoy", HOST = "smb.port";
 
     /** what the page asks of the screen that holds it; called on the UI thread */
     interface Host {
@@ -60,7 +60,7 @@ final class GamePage extends WebView {
     GamePage(Activity a, File data, boolean inGame, Host host) {
         super(a);
         activity = a; this.host = host; this.data = data;
-        setBackgroundColor(inGame ? Color.TRANSPARENT : Color.rgb(6, 34, 43));
+        setBackgroundColor(inGame ? Color.TRANSPARENT : Color.rgb(20, 8, 6));
         setOverScrollMode(OVER_SCROLL_NEVER); setVerticalScrollBarEnabled(false); setHorizontalScrollBarEnabled(false);
         WebSettings s = getSettings();
         s.setJavaScriptEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100);

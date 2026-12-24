@@ -13,7 +13,7 @@
  * when a controller or the keyboard is used -- a Steam Deck or a laptop with a pad never brings them up by a touch: UI-02e,
  * the owner's Deck report), "on" (always), "off" (never).
  * A game's own controls (RECOMP_OSB_SKIN=<sheet.png>, the pack's touch.png: pipeline/vitarecomp.py play_fixed_env): only
- * what the game reads, drawn with the sheet's pictures, at the places of the owner's Rayman Origins port: jump (Cross),
+ * what the game reads, drawn with the sheet's pictures (plain ones: tools/touch_plain.py): jump (Cross),
  * attack (Square), back (Circle), run (R, a tap turns it on or off), pause (Start), the host menu, and one direction
  * control on the left that presses the D-pad (osb_dir). For Rayman Legends' own input file (enginedata/inputs/input_vita.isg):
  * D-pad = left stick, L = R = run, Square = Circle = attack, no right stick, Select only leaves a co-op game.
@@ -50,13 +50,14 @@ typedef struct { OsbCtrl c[OSB_N]; float unit; } OsbLayout;
 static inline float osb_minf(float a, float b) { return a < b ? a : b; }
 static inline float osb_maxf(float a, float b) { return a > b ? a : b; }
 
-/* the sheet of a game's own controls, NULL for the Vita's whole set; its pictures, 4 a row, 2 rows */
-enum { OSB_ART_JUMP, OSB_ART_ATTACK, OSB_ART_BACK, OSB_ART_RUN, OSB_ART_PAUSE, OSB_ART_BASE, OSB_ART_KNOB, OSB_ART_MENU };
+/* the sheet of a game's own controls, NULL for the Vita's whole set; its pictures, 4 a row, 3 rows.
+ * For Super Meat Boy: jump (Cross), run (Square, and R as a switch), back (Circle), Triangle, pause (Start). */
+enum { OSB_ART_JUMP, OSB_ART_ATTACK, OSB_ART_BACK, OSB_ART_RUN, OSB_ART_PAUSE, OSB_ART_BASE, OSB_ART_KNOB, OSB_ART_MENU, OSB_ART_TRIANGLE, OSB_ART_L, OSB_ART_ROWS = 3 };
 static inline const char *osb_skin(void) { const char *s = getenv("RECOMP_OSB_SKIN"); return s && *s ? s : 0; }
 static inline void osb_layout_skin(OsbLayout *L, float w, float h, float size, int menu) {
 	static const struct { int i; float x, y, r; unsigned bit; } at[] = {   /* x of the width, y and r of the height */
 		{OSB_CROSS, 0.89f, 0.73f, 0.085f, OSB_BIT_CROSS}, {OSB_SQUARE, 0.79f, 0.85f, 0.070f, OSB_BIT_SQUARE},
-		{OSB_CIRCLE, 0.795f, 0.60f, 0.055f, OSB_BIT_CIRCLE}, {OSB_R, 0.94f, 0.47f, 0.055f, OSB_BIT_R},
+		{OSB_CIRCLE, 0.795f, 0.61f, 0.060f, OSB_BIT_CIRCLE}, {OSB_TRIANGLE, 0.862f, 0.485f, 0.060f, OSB_BIT_TRIANGLE}, {OSB_R, 0.945f, 0.50f, 0.055f, OSB_BIT_R},
 		{OSB_START, 0.955f, 0.09f, 0.050f, OSB_BIT_START}, {OSB_MENU, 0.955f, 0.225f, 0.050f, 0}, {OSB_LSTICK, 0.14f, 0.70f, 0.14f, 0}};
 	memset(L, 0, sizeof *L);
 	L->unit = h * 0.1f * size;

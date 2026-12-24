@@ -45,7 +45,8 @@ static inline int trp_attr(const char *t, const char *end, const char *a, char *
 	}
 	return 0;
 }
-/* XML text with the five entities decoded */
+/* XML text with the five entities and the numeric ones decoded; a line break becomes a space, none is left at the end
+ * (Super Meat Boy's sets write "&#x0a;" after some texts) */
 static inline void trp_text(const char *s, const char *e, char *out, size_t n) {
 	size_t k = 0;
 	while (s < e && k + 1 < n) {
@@ -54,9 +55,22 @@ static inline void trp_text(const char *s, const char *e, char *out, size_t n) {
 			int hit = 0;
 			for (size_t j = 0; j < 5 && !hit; j++) { size_t l = strlen(m[j].ent); if ((size_t)(e - s) >= l && !memcmp(s, m[j].ent, l)) { out[k++] = m[j].c; s += l; hit = 1; } }
 			if (hit) continue;
+			if (e - s > 3 && s[1] == '#') {
+				const char *q = s + 2; const int hex = *q == 'x' || *q == 'X'; uint32_t v = 0; q += hex; const char *d0 = q;
+				for (; q < e && q - d0 < 8; q++) { const char c = *q; int g = c >= '0' && c <= '9' ? c - '0' : hex && c >= 'a' && c <= 'f' ? c - 'a' + 10 : hex && c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; if (g < 0) break; v = v * (hex ? 16 : 10) + (uint32_t)g; }
+				if (q > d0 && q < e && *q == ';' && v && v < 0x110000 && k + 4 < n) {
+					if (v < 0x20) v = ' ';
+					if (v < 0x80) out[k++] = (char)v;
+					else if (v < 0x800) { out[k++] = (char)(0xC0 | v >> 6); out[k++] = (char)(0x80 | (v & 63)); }
+					else if (v < 0x10000) { out[k++] = (char)(0xE0 | v >> 12); out[k++] = (char)(0x80 | (v >> 6 & 63)); out[k++] = (char)(0x80 | (v & 63)); }
+					else { out[k++] = (char)(0xF0 | v >> 18); out[k++] = (char)(0x80 | (v >> 12 & 63)); out[k++] = (char)(0x80 | (v >> 6 & 63)); out[k++] = (char)(0x80 | (v & 63)); }
+					s = q + 1; continue;
+				}
+			}
 		}
 		out[k++] = *s++;
 	}
+	while (k && (out[k - 1] == ' ' || out[k - 1] == '\n' || out[k - 1] == '\r')) k--;
 	out[k] = 0;
 }
 /* the text of the first <tag>...</tag> in [s, e) */

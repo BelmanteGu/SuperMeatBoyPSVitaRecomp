@@ -55,6 +55,7 @@ int main(void) {
 	check("unlock: 2 completes the set -> platinum 0 unlocked", trophy_unlock(d, cnt, f, 2, &plat) == 0 && plat == 0 && trophy_is_set(f, 0));
 
 	if (fails) { printf("%d FAILED\n", fails); return 1; }
+	{ char t[64]; const char *x = "a&#x0a;b &#233;&#xe9; &#zz; &#x0a;"; trp_text(x, x + strlen(x), t, sizeof t); check("numeric entities, a break as a space, none at the end", !strcmp(t, "a b \xc3\xa9\xc3\xa9 &#zz;")); }
 	printf("all passed\n");
 	return 0;
 }

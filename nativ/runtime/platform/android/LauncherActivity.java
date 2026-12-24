@@ -42,7 +42,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class LauncherActivity extends Activity implements GamePage.Host {
-    private static final String TAG = "RaymanLegends";
+    private static final String TAG = "SuperMeatBoy";
     static final String EXTRA_PEERS = "room_peers", EXTRA_IP = "room_ip";
     private static final int PICK = 1, PICK_DRIVER = 2, SAVE_LOGS = 3, CLOUD = 4;
     private final HashMap<String, String> info = new HashMap<>();
@@ -228,7 +228,7 @@ public class LauncherActivity extends Activity implements GamePage.Host {
 
     private void saveLogs() {
         if (!DiagnosticsExport.hasLogs(fs.getParentFile())) { push("note", say("Ainda não há registros: abra o jogo primeiro.", "No logs yet: open the game first.")); return; }
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "rayman-legends-registro.zip");
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "smb-registro.zip");
         try { startActivityForResult(i, SAVE_LOGS); } catch (ActivityNotFoundException e) { Log.w(TAG, "no file picker"); }
     }
 
@@ -292,7 +292,7 @@ public class LauncherActivity extends Activity implements GamePage.Host {
                     for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                         String n = e.getName();
                         if (!checked) {
-                            if (!n.equals("nativ-data.txt")) { fail(say("Este não é o arquivo de dados de Rayman Legends.", "This is not Rayman Legends' data file.")); return; }
+                            if (!n.equals("nativ-data.txt")) { fail(say("Este não é o arquivo de dados de Super Meat Boy.", "This is not Super Meat Boy' data file.")); return; }
                             HashMap<String, String> d = new HashMap<>(); parse(read(new NonClosing(z)), d);
                             if (!String.valueOf(info.get("id")).equals(d.get("id"))) {
                                 fail(say("Este arquivo é de outra versão. Escolha ", "This file is from another version. Choose ") + info.get("file") + "."); return;

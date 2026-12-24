@@ -58,7 +58,7 @@ inline ImFont *load_system_font(ImGuiIO &io) {
 		"/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/cantarell/Cantarell-VF.otf", 0};
 	ImFont *font = nullptr;
-	if (const char *own = getenv("RECOMP_PORT_UI")) { char p[1024]; snprintf(p, sizeof p, "%s/legends.ttf", own); struct stat st; if (*own && stat(p, &st) == 0) font = io.Fonts->AddFontFromFileTTF(p, 0); }   /* (port.c: the game's own letters) */
+	if (const char *own = getenv("RECOMP_PORT_UI")) { char p[1024]; snprintf(p, sizeof p, "%s/port.ttf", own); struct stat st; if (*own && stat(p, &st) == 0) font = io.Fonts->AddFontFromFileTTF(p, 0); }   /* (port.c: the game's own letters) */
 	for (int i = 0; faces[i] && !font; i++) { struct stat st; if (stat(faces[i], &st) == 0) font = io.Fonts->AddFontFromFileTTF(faces[i], 0, nullptr, io.Fonts->GetGlyphRangesDefault()); }   /* (U12a: the default ranges -- Basic Latin + Latin-1 -- are the catalog's contract: English and German both; ui_text_test asserts every string stays in them) */
 	if (!font) font = io.Fonts->AddFontDefaultVector();
 	/* (UI-05) names the catalog doesn't write -- a game's title, a device's name -- may be Chinese, Japanese or Korean: the

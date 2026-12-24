@@ -37,8 +37,8 @@ public class NativActivity extends SDLActivity {
         super.onCreate(state);
         try {   // LAN play finds other players by broadcast: the Wi-Fi chip drops those without a multicast lock, and dozes between packets without the other
             android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            multicast = w.createMulticastLock("rayman-lan"); multicast.setReferenceCounted(false);
-            lowLatency = w.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "rayman-lan"); lowLatency.setReferenceCounted(false);
+            multicast = w.createMulticastLock("smb-lan"); multicast.setReferenceCounted(false);
+            lowLatency = w.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "smb-lan"); lowLatency.setReferenceCounted(false);
         } catch (RuntimeException e) { Log.w(TAG, "no Wi-Fi locks", e); }
         refreshRate();
         new android.os.Handler(getMainLooper()).postDelayed(this::makeMenu, 5000);   // (during the game's opening)
