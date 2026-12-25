@@ -1610,7 +1610,7 @@ def cmd_export_apk(T, out, rest):
         say(f"export {steps}/{steps}: packing and signing the APK ({pkg})")
         apk.build_apk(out, package=pkg, label=facts.get("label") or g.NAME, libs=libs, assets=assets, icon=icon,
                       keystore=os.path.join(DUMP, "android", "export.keystore"), t=t,
-                      version_name=g.VERSION or "1.0", work=os.path.join(work, "apk"),
+                      version_name=facts.get("version") or g.VERSION or "1.0", work=os.path.join(work, "apk"),
                       extra_assets=page_files + ([(zpath, "nativ-data/app0.zip")] if mode == "inside" else []))
     finally: shutil.rmtree(work, ignore_errors=True)
     shown = ENV.get("NATIV_OUT_SHOWN") or out; data_shown = shown[:-4] + "-data.zip"
