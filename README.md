@@ -32,7 +32,7 @@ Touch controls, a launcher in the game's own look, achievements and cloud saves.
 | | |
 |:---:|:---:|
 | <img src="docs/media/01.jpg" alt="The Forest"><br><sub>The Forest</sub> | <img src="docs/media/02.jpg" alt="Chapter select"><br><sub>Chapter select</sub> |
-| <img src="docs/media/03.jpg" alt="Main menu"><br><sub>Main menu</sub> | <img src="docs/media/04.jpg" alt="The launcher"><br><sub>The launcher</sub> |
+| <img src="docs/media/03.jpg" alt="Main menu"><br><sub>Main menu</sub> | <img src="docs/media/04.jpg" alt="Title"><br><sub>Title</sub> |
 
 </div>
 
