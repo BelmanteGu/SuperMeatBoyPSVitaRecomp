@@ -34,6 +34,8 @@ void gfx_gpu_guest_written(uint32_t addr, uint32_t len) { (void)addr; (void)len;
 void gfx_gpu_guest_reading(uint32_t addr, uint32_t len) { (void)addr; (void)len; }
 void gfx_gpu_sync_all(void) { ev(EV_SYNC, 0); gfx_guest_writing(0x200, 4); }   /* (a nested entry point, from inside the lock) */
 void gfx_gpu_finish(void) { ev(EV_SYNC, 0); }
+void window_queue_wait(void) {}
+void big_cores_hold(void) {}
 void gfx_gpu_frame_queued(void) {}
 int gfx_gpu_mv_on(void) { return 0; }
 int gfx_gpu_readbacks_due(void **f, int max) { (void)f; (void)max; return 0; }

@@ -28,4 +28,4 @@ a, b = r.integers(0, 256, N), r.integers(0, 256, N); H, Lw = np.maximum(a, b), n
 for nm, A, lim in (('opaque', alp(255, 255, 0), 4), ('one alpha', alp(a, a, 0), 4), ('0 and 255 (index 6 of 255, 255)', alp(255, 255, 0xb6), 6)): check('BC3, ' + nm, 3, np.hstack([A, col(c, d2, i4)]), lim)
 check('BC3, one colour, 8 alphas', 3, np.hstack([alp(H, Lw, i6), col(c, c, i4 * 0)]), 20); check('BC3, one colour, 6 alphas, 0, 255', 3, np.hstack([alp(Lw, H, i6), col(c, d2, i4 * 0)]), 20)
 check('BC3, both vary (alpha in 4 steps)', 3, np.hstack([alp(H, Lw, i6), col(c, near(c), i4)]), 41); check('BC3, both vary, 6 alphas, 0, 255', 3, np.hstack([alp(Lw, H, i6), col(c, d2, i4)]), 46)
-sys.exit(bad != 0)
+sys.exit(int(bad != 0))
