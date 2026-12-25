@@ -25,6 +25,8 @@ from xml.sax.saxutils import escape
 
 NOTICE = ("This APK holds the compiled game and the game's files from YOUR copy: it is private, for your own device. "
           "Don't share or upload it.")
+NOTICE_OWN = ("This APK holds the compiled game's code but none of the game's files: the player chooses their own copy "
+              "(.7z, .vpk or .zip) at the first start.")
 BUILD_TOOLS = "36.0.0"
 PLATFORM = "36"
 MIN_SDK = 29
@@ -109,6 +111,7 @@ def manifest_text(package, label, version_code=1, version_name="1.0", target_sdk
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" android:mimeType="application/zip" />
+                <data android:scheme="content" android:mimeType="application/x-7z-compressed" />
             </intent-filter>
         </activity>
         <activity android:name="{ACTIVITY}" android:label="{escape(label, {'"': '&quot;'})}"
@@ -166,10 +169,17 @@ def write_data_zip(app0, out, title, did):
     return out
 
 
-def data_text(mode, did, file, size):
+def needed_text(app0):
+    """assets/nativ/files.txt: the data files a player's own copy must have ("size path" lines) -- not the system's, nor the
+    executables, which come differently from each kind of dump and are compiled into the APK"""
+    return "".join(f"{s} {r}\n" for r, s in app0_files(app0)
+                   if not r.startswith(("sce_sys/", "sce_module/", "eboot.bin")) and not r.endswith(".elf") and r != "game.json")
+
+
+def data_text(mode, did, file, size, title=""):
     """assets/nativ/data.txt: how the game's files come (SetupActivity)"""
-    if mode not in ("inside", "apart"): raise ValueError(mode)
-    return f"mode {mode}\nid {did}\nfile {file}\nbytes {int(size)}\n"
+    if mode not in ("inside", "apart", "own"): raise ValueError(mode)
+    return f"mode {mode}\nid {did}\nfile {file}\nbytes {int(size)}\ntitle {title}\n"
 
 
 def ensure_key(keystore, t, run=subprocess.run):
@@ -193,8 +203,13 @@ def build_apk(out, *, package, label, libs, assets, icon, keystore, t, version_c
         platform_src = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "runtime", "platform", "android"))
         java_sources = [os.path.join(platform_src, name) for name in
                         ("NativActivity.java", "LauncherActivity.java", "GamePage.java", "CloudMerge.java", "AchToastView.java", "DriverStore.java", "DriverPackage.java",
-                         "DiagnosticsExport.java")] + sorted(glob.glob(os.path.join(platform_src, "stationz", "*.java")))
+                         "DiagnosticsExport.java", "Lzma.java", "LzmaFast.java", "GameFiles.java")] + sorted(glob.glob(os.path.join(platform_src, "stationz", "*.java")))
         libs = {abi: list(files) for abi, files in libs.items()}
+        for abi in libs:   # (the import's decoder, for the launcher's own process: lzma_fast.c)
+            so = os.path.join(w, "gamefiles", abi, "libgamefiles.so"); os.makedirs(os.path.dirname(so), exist_ok=True)
+            run([os.path.join(os.path.dirname(t["strip"]), "clang"), f"--target={'aarch64' if abi == 'arm64-v8a' else 'x86_64'}-linux-android{MIN_SDK}", "-O3", "-Wall", "-shared", "-fPIC", "-s",
+                 "-Wl,-z,max-page-size=16384", os.path.join(platform_src, "lzma_fast.c"), "-o", so])
+            libs[abi] += [so]
         if "arm64-v8a" in libs:
             driver_work = os.path.abspath(os.path.join(w, "driver"))
             run(["bash", os.path.join(platform_src, "driver", "build.sh"), os.path.abspath(t["root"]), driver_work])

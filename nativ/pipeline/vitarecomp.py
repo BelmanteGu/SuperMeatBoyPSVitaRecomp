@@ -1505,7 +1505,8 @@ def cmd_export_apk(T, out, rest):
     device, x86_64 for the emulator), packed with the game's images and signed with the player's own key (made once:
     <library>/android/export.keystore). The player copies the APK to the device and installs it. The game's files:
     --data inside (in the APK, unpacked at the first start), apart (<name>-data.zip beside the APK, copied too and picked
-    at the first start) or auto (inside up to apk.INSIDE_MAX, 1.5 GB). --install: also onto the device connected by USB
+    at the first start), own (none: the player chooses their own .7z, .vpk or .zip, read on the device by GameFiles.java) or
+    auto (inside up to apk.INSIDE_MAX, 1.5 GB). --install: also onto the device connected by USB
     (adb), with the game's files. On Windows the build and packing run in WSL (the Android toolchain:
     ATIV_ANDROID_TOOLCHAIN, else ~/toolchains/ativ-android, made by runtime/platform/android/setup-toolchain.sh); the
     install runs here (adb sees the USB device)"""
@@ -1523,12 +1524,12 @@ def cmd_export_apk(T, out, rest):
             extra_env.append(tuple(v.split("=", 1)))
         elif a == "--data":
             data_mode = next(it, "")
-            if data_mode not in ("auto", "inside", "apart"): die(f"export-apk: --data {data_mode}: auto, inside or apart")
+            if data_mode not in ("auto", "inside", "apart", "own"): die(f"export-apk: --data {data_mode}: auto, inside, apart or own")
         elif a == "--install": install = True
-        else: die(f"export-apk: unknown option {a} (--abi arm64|x86_64|all, --data auto|inside|apart, --install, --env NAME=VALUE)")
+        else: die(f"export-apk: unknown option {a} (--abi arm64|x86_64|all, --data auto|inside|apart|own, --install, --env NAME=VALUE)")
     adb = find_adb() if install else ""
     if install and not adb: die("export-apk --install: no adb found (Android's platform-tools; ADB=<path>)")
-    say("export: " + apk.NOTICE)
+    say("export: " + (apk.NOTICE_OWN if data_mode == "own" else apk.NOTICE))
     if WINDOWS:
         say("export: running in WSL (the Android build and the packing)")
         try: wroot, wdump, wout = wsl_path(ROOT), wsl_path(DUMP), wsl_path(os.path.abspath(out))
@@ -1589,12 +1590,13 @@ def cmd_export_apk(T, out, rest):
     work = tempfile.mkdtemp(prefix="nativ-apk-")
     try:
         say(f"export {len(abis) + 1}/{steps}: the game's files ({size / 1e6:.0f} MB, {len(files)} files) "
-            + ("inside the APK" if mode == "inside" else f"as {data_name} beside it"))
+            + ("inside the APK" if mode == "inside" else "stay out: the player picks their own copy" if mode == "own" else f"as {data_name} beside it"))
         did = apk.data_id(app0, g.TITLE_ID)
         zpath = os.path.join(work, "app0.zip") if mode == "inside" else data_out
-        apk.write_data_zip(app0, zpath, g.TITLE_ID, did)
+        if mode != "own": apk.write_data_zip(app0, zpath, g.TITLE_ID, did)
         if mode == "inside" and os.path.isfile(data_out): os.remove(data_out)   # (an earlier export's, apart: not this APK's)
-        with open(os.path.join(work, "data.txt"), "w", encoding="utf-8", newline="\n") as f: f.write(apk.data_text(mode, did, data_name, size))
+        with open(os.path.join(work, "data.txt"), "w", encoding="utf-8", newline="\n") as f: f.write(apk.data_text(mode, did, data_name, size, g.TITLE_ID))
+        with open(os.path.join(work, "files.txt"), "w", encoding="utf-8", newline="\n") as f: f.write(apk.needed_text(app0))
         launch = os.path.join(work, "launch.txt")
         with open(launch, "w", encoding="utf-8", newline="\n") as f:
             f.write(apk.launch_text([f"$FILES/{g.BASE}.img", g.entry(), "100000000000"], env))
@@ -1602,7 +1604,7 @@ def cmd_export_apk(T, out, rest):
         for src, _n in assets + [(launch, "")]:
             with open(src, "rb") as f: h.update(f.read())
         with open(os.path.join(work, "stamp.txt"), "w", newline="\n") as f: f.write(h.hexdigest() + "\n")
-        assets += [(launch, "launch.txt"), (os.path.join(work, "stamp.txt"), "stamp.txt"), (os.path.join(work, "data.txt"), "data.txt")]
+        assets += [(launch, "launch.txt"), (os.path.join(work, "stamp.txt"), "stamp.txt"), (os.path.join(work, "data.txt"), "data.txt"), (os.path.join(work, "files.txt"), "files.txt")]
         facts = apk.app_facts(g.TITLE_ID)
         icon = os.path.join(ROOT, "..", "private", facts["icon"]) if facts.get("icon") else ""
         if not os.path.isfile(icon): icon = os.path.join(app0, "sce_sys", "icon0.png")
@@ -1617,12 +1619,15 @@ def cmd_export_apk(T, out, rest):
     if mode == "inside":
         say(f"exported {g.NAME} -> {shown} ({os.path.getsize(out) / 1e6:.0f} MB, {pkg}, the game's files inside). On the device: "
             "copy the APK there, open it to install (allow installing from that app once), start the game")
+    elif mode == "own":
+        say(f"exported {g.NAME} -> {shown} ({os.path.getsize(out) / 1e6:.0f} MB, {pkg}), without the game's files. On the device: "
+            "install it, start it and choose your own copy (.7z, .vpk or .zip)")
     else:
         say(f"exported {g.NAME} -> {shown} ({os.path.getsize(out) / 1e6:.0f} MB, {pkg}) and its files {data_shown} "
             f"({os.path.getsize(data_out) / 1e6:.0f} MB). On the device: copy both there, install the APK, start the game "
             f"and choose {data_name} when it asks")
     if install: apk_install(g, out, adb)
-    say("export: " + apk.NOTICE)
+    say("export: " + (apk.NOTICE_OWN if data_mode == "own" else apk.NOTICE))
     return 0
 
 

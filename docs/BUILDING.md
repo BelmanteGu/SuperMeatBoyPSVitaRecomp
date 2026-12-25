@@ -17,7 +17,7 @@ It comes from your copy and stays in `private/` (git-ignored).
 
 ## The APK
 
-`tools/build-apk.sh` makes `apk/dev/SuperMeatBoy-dev.apk` and installs it on the phone connected by USB.
+`tools/build-apk.sh` makes `apk/dev/SuperMeatBoy-dev.apk` (without the game's files: the app asks for your copy) and installs it on the phone connected by USB.
 Arguments are settings for the game: `tools/build-apk.sh RECOMP_PERF_LOG=1`.
 
 `tools/lim.sh` runs the build with at most 3 GB of memory, so it does not take the computer down (`LIM_MEM` changes it).

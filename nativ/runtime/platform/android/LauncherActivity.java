@@ -3,6 +3,7 @@
  * the game (NativActivity, its own process) after Station-Z's cloud had its say about the save. assets/nativ/data.txt:
  *   mode inside   the APK carries the files (assets/nativ-data/app0.zip): unpacked on the first start
  *   mode apart    a data file beside it (<name>-data.zip): picked, or opened with this app
+ *   mode own      the player's own copy, as they have it: a .7z, .vpk or .zip (GameFiles); a data file does too
  *   id <hex>      which files: the data file names its id in its first entry; fs/app0.id records the one unpacked */
 package org.projectnativ.app;
 
@@ -234,7 +235,7 @@ public class LauncherActivity extends Activity implements GamePage.Host {
 
     private void choose(int request) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        if (request != PICK) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});   // (.vpk and .7z: no one name for their type)
         try { startActivityForResult(i, request); } catch (ActivityNotFoundException e) { Log.w(TAG, "no file picker"); }
     }
 
@@ -270,14 +271,17 @@ public class LauncherActivity extends Activity implements GamePage.Host {
 
     private void fail(String why) {
         busy = false; error = why;
+        runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
         try { JSONObject o = new JSONObject(); state(o); page.tell(o); } catch (Exception ignored) { }
     }
 
     /* the zip (the APK's own when u is null) into fs/: nativ-data.txt first (its id must be this APK's), then app0/... */
     private void unpack(Uri u, long total) {
         busy = true; error = null; push("busy", true); progress(0);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> {
             try {
+                if (u != null && !dataFile(u)) { ownCopy(u); return; }
                 long need = parseLong(info.get("bytes"));
                 if (new StatFs(fs.getParentFile().getPath()).getAvailableBytes() < need + (64L << 20)) {
                     fail(say("Falta espaço: os arquivos do jogo pedem ", "Not enough space: the game's files need ") + (need >> 20) + " MB."); return;
@@ -292,7 +296,7 @@ public class LauncherActivity extends Activity implements GamePage.Host {
                     for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                         String n = e.getName();
                         if (!checked) {
-                            if (!n.equals("nativ-data.txt")) { fail(say("Este não é o arquivo de dados de Super Meat Boy.", "This is not Super Meat Boy' data file.")); return; }
+                            if (!n.equals("nativ-data.txt")) { fail(say("Este arquivo não serve.", "This file does not fit.")); return; }
                             HashMap<String, String> d = new HashMap<>(); parse(read(new NonClosing(z)), d);
                             if (!String.valueOf(info.get("id")).equals(d.get("id"))) {
                                 fail(say("Este arquivo é de outra versão. Escolha ", "This file is from another version. Choose ") + info.get("file") + "."); return;
@@ -321,6 +325,36 @@ public class LauncherActivity extends Activity implements GamePage.Host {
                 fail(say("Não deu para preparar os arquivos: ", "The files could not be prepared: ") + e.getMessage());
             }
         }).start();
+    }
+
+    /* one of the port's own data files: a zip that starts with nativ-data.txt */
+    private boolean dataFile(Uri u) throws Exception {
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            byte[] b = new byte[44]; int k = 0; for (int r; k < b.length && (r = in.read(b, k, b.length - k)) > 0; ) k += r;
+            return k == b.length && new String(b, 30, 14, StandardCharsets.US_ASCII).equals("nativ-data.txt");
+        }
+    }
+
+    /* the player's own copy (GameFiles): made whole beside the files in use, which go only when it is right */
+    private void ownCopy(Uri u) {
+        File in = new File(fs, "import"), made = new File(fs, "app0.new"), app0 = new File(fs, "app0"), id = new File(fs, "app0.id");
+        try (android.os.ParcelFileDescriptor p = getContentResolver().openFileDescriptor(u, "r"); FileInputStream f = new FileInputStream(p.getFileDescriptor())) {
+            fs.mkdirs(); delete(in); delete(made); long need = parseLong(info.get("bytes")) * 51 / 50 + (64L << 20);
+            if (new StatFs(fs.getPath()).getAvailableBytes() < need) {
+                fail(say("Falta espaço: libere ", "Not enough space: free ") + (need >> 20) + say(" MB e tente de novo.", " MB and try again.")); return;
+            }
+            try { f.getChannel().position(0); } catch (java.io.IOException e) { fail(say("Copie o arquivo para a memória do celular e escolha de novo.", "Copy the file to the phone's storage and choose it again.")); return; }
+            in.mkdirs(); long t = System.currentTimeMillis();
+            new GameFiles(info.get("title"), read(getAssets().open("nativ/files.txt")), this::progress).run(f.getChannel(), p.getFd(), in, made);
+            id.delete(); delete(app0); if (!made.renameTo(app0)) throw new java.io.IOException("rename");
+            try (OutputStream out = new FileOutputStream(id)) { out.write((info.get("id") + "\n").getBytes(StandardCharsets.UTF_8)); }
+            Log.i(TAG, "the player's copy imported in " + (System.currentTimeMillis() - t) / 1000 + " s" + (LzmaFast.ready ? "" : " (no C decoder)"));
+            delete(in); fail(null);
+        } catch (GameFiles.Wrong e) { Log.w(TAG, "the player's copy: " + e.en); delete(in); delete(made); fail(say(e.pt, e.en)); }
+        catch (Exception e) {
+            Log.e(TAG, "the player's copy", e); delete(in); delete(made);
+            fail(say("Não deu para preparar os arquivos: ", "The files could not be prepared: ") + e.getMessage());
+        }
     }
 
     private static void delete(File f) {
