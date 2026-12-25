@@ -39,8 +39,11 @@ void port_trophies(const uint8_t *trp, size_t len, const TrophyDef *d, int count
 	char cwd[700] = ""; if (!port_ui() || !getcwd(cwd, sizeof cwd)) return;
 	mkdir("export", 0755); mkdir("export/icones", 0755);
 	FILE *f = fopen("export/conquistas.json.tmp", "wb"); if (!f) return;
-	char t[32]; iso(time(0), t, sizeof t);
-	fprintf(f, "{\n  \"jogo\": \"super-meat-boy\",\n  \"versao\": 1,\n  \"atualizado_em\": \"%s\",\n  \"conquistas\": [", t);
+	/* "atualizado_em" is the newest unlock, never the time of writing: the file is written at every start, and the cloud compares
+	 * its bytes with the save's -- a clock in it made each start look like a changed save (sent again, or "which save?" asked). */
+	char t[40]; uint64_t last = 0; for (int i = 0; i < count; i++) if (trophy_is_set(flags, i) && ticks[i] > last) last = ticks[i];
+	if (last > 62135596800000000ull) { char u[32]; iso((time_t)((last - 62135596800000000ull) / 1000000u), u, sizeof u); snprintf(t, sizeof t, "\"%s\"", u); } else snprintf(t, sizeof t, "null");
+	fprintf(f, "{\n  \"jogo\": \"super-meat-boy\",\n  \"versao\": 1,\n  \"atualizado_em\": %s,\n  \"conquistas\": [", t);
 	int n = 0;
 	for (int i = 0; i < count; i++) {
 		if (d[i].grade == TROPHY_GRADE_UNKNOWN) continue;
@@ -48,7 +51,7 @@ void port_trophies(const uint8_t *trp, size_t len, const TrophyDef *d, int count
 		snprintf(name, sizeof name, "TROP%03d.PNG", i); snprintf(img, sizeof img, "%s/export/icones/%03d.png", cwd, i);
 		if (access(img, R_OK) && trp_find(trp, len, name, &e, &k)) { FILE *p = fopen(img, "wb"); if (p) { fwrite(e, 1, k, p); fclose(p); } }
 		fprintf(f, "%s\n    {\"id\": \"%03d\", \"titulo\": ", n++ ? "," : "", i); json(f, d[i].name); fputs(", \"texto\": ", f); json(f, d[i].detail);
-		fputs(", \"imagem\": null, \"imagem_local\": ", f); json(f, img);
+		fputs(", \"imagem\": null, \"imagem_local\": ", f); { char r[32]; snprintf(r, sizeof r, "icones/%03d.png", i); json(f, r); }   /* (beside this file: the same text on every phone) */
 		if (on && ticks[i] > 62135596800000000ull) { iso((time_t)((ticks[i] - 62135596800000000ull) / 1000000u), t, sizeof t); fprintf(f, ", \"desbloqueada_em\": \"%s\"", t); }
 		else fputs(", \"desbloqueada_em\": null", f);
 		fprintf(f, ", \"tipo\": %d, \"oculta\": %s}", d[i].grade, d[i].hidden ? "true" : "false");

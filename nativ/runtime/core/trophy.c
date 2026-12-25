@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <pthread.h>
 #include <time.h>
+#include <unistd.h>
 #include "hle.h"
 #include "overlay.h"
 #include "trophy_parse.h"
@@ -62,9 +63,11 @@ static void state_load(Ctx *x) {
 }
 static void state_save(const Ctx *x) {
 	char d[1024]; snprintf(d, sizeof d, "%s/trophy", fs_root()); mkdir(d, 0755);
-	char p[1024]; state_path(x, p, sizeof p);
-	FILE *f = fopen(p, "wb"); if (!f) { fprintf(stderr, "    trophy: can't write %s\n", p); return; }
-	fwrite("NTR1", 1, 4, f); fwrite(x->flags, 1, 16, f); fwrite(x->ticks, 1, 8 * TROPHY_MAX, f); fclose(f);
+	char p[1024], tmp[1048]; state_path(x, p, sizeof p); snprintf(tmp, sizeof tmp, "%s.stationz-tmp", p);   /* (whole or not at all; the cloud's library leaves that name out) */
+	FILE *f = fopen(tmp, "wb"); if (!f) { fprintf(stderr, "    trophy: can't write %s\n", tmp); return; }
+	int ok = fwrite("NTR1", 1, 4, f) == 4 && fwrite(x->flags, 1, 16, f) == 16 && fwrite(x->ticks, 1, 8 * TROPHY_MAX, f) == 8 * TROPHY_MAX && !fflush(f) && !fsync(fileno(f));
+	ok = !fclose(f) && ok;
+	if (!ok || rename(tmp, p)) { fprintf(stderr, "    trophy: can't write %s\n", p); remove(tmp); }
 }
 static uint64_t rtc_tick_now(void) {   /* SceRtcTick: microseconds since 0001-01-01 */
 	struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
