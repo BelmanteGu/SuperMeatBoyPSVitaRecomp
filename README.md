@@ -8,7 +8,7 @@ para C e compilado para arm64; o vídeo passa por Vulkan. Este repositório não
 
 ## Montar
 
-Requisitos: Linux x86_64, `clang`, Python 3, Java 17, ffmpeg. `tools/setup-android-toolchain.sh` baixa o SDK e o NDK.
+Requisitos: Linux x86_64, `clang`, Python 3, ffmpeg e o SDK, o NDK e o JDK do Android já instalados; `tools/setup-android-toolchain.sh` liga o projeto a eles e compila SDL3, zlib e FFmpeg.
 
 1. Coloque o dump descriptografado em `dump-original/app/PCSE00769`.
 2. `cd nativ && ./vitarecomp add ../dump-original/app/PCSE00769`: importa, analisa e recompila.
