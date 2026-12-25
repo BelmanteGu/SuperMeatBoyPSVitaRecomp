@@ -23,6 +23,7 @@
 #include "target_scale.h"   /* RECOMP_TARGET_SCALE's rules (UC-LAMP: factor 0) */
 #include "fsr/fsr.h"
 #include "vk_caps.h"   /* ANDROID-PERF-07 */
+#include "bc_astc.h"
 #include "tex_caps.h"   /* ANDROID-PERF-06 */
 #ifdef __ANDROID__
 #include <SDL3/SDL_vulkan.h>
@@ -1452,7 +1453,13 @@ static int tex_wide(uint32_t format) {
  * byte or of a 10-bit HDR float (4/255 in the 8-bit view) and, on Unit 13's menu, up to 4/255 on
  * 0.05% of the frame. RECOMP_GPU_NO_BC=1 is the exact path. Other GPUs' decoders differ again.
  * Returns the SDL format, or INVALID when this texture takes the decode path. */
-static SDL_GPUTextureFormat tex_bc_format(const GfxTexture *t, int cube) {
+/* Where the device has no BC but reads ASTC (every Mali), the blocks go up rewritten as ASTC 4x4 (bc_astc.h): a byte a texel instead of
+ * the decode's four. RECOMP_GPU_NO_ASTC=1: decoded as before. */
+static int bc_as_astc(int cube) {
+	static int v[2]; if (!v[cube]) v[cube] = !getenv("RECOMP_GPU_NO_ASTC") && SDL_GPUTextureSupportsFormat(gpu(), SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM, cube ? SDL_GPU_TEXTURETYPE_2D_ARRAY : SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER) ? 1 : 2;
+	return v[cube] == 1;
+}
+static SDL_GPUTextureFormat tex_bc_format(const GfxTexture *t, int cube, uint32_t span) {
 	static int off = -1; if (off < 0) off = getenv("RECOMP_GPU_NO_BC") != 0;   /* RECOMP_GPU_NO_BC=1: decode every BC texture on the CPU, as before (an A/B check) */
 	static int supported[4][2];   /* [format][cube]: 0 unknown, 1 yes, 2 no -- SDL_GPUTextureSupportsFormat once each */
 	uint32_t base = t->format >> 24;
@@ -1461,8 +1468,9 @@ static SDL_GPUTextureFormat tex_bc_format(const GfxTexture *t, int cube) {
 	int k = (int)base - 0x85;
 	if (!supported[k][cube]) {
 		supported[k][cube] = SDL_GPUTextureSupportsFormat(gpu(), f[k], cube ? SDL_GPU_TEXTURETYPE_2D_ARRAY : SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER) ? 1 : 2;
-		if (supported[k][cube] == 2) fprintf(stderr, "    gpu: BC%d textures%s not supported by this device: decoded on the CPU\n", k + 1, cube ? " (array)" : "");
+		if (supported[k][cube] == 2) fprintf(stderr, "    gpu: BC%d textures%s not supported by this device: %s\n", k + 1, cube ? " (array)" : "", k < 3 && bc_as_astc(cube) ? "rewritten as ASTC" : "decoded on the CPU");
 	}
+	if (supported[k][cube] == 2 && k < 3 && bc_as_astc(cube) && (k || bc_astc_ok(G(t->data), span / 8))) return SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM;
 	return supported[k][cube] == 1 ? f[k] : SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 static uint32_t n_tex_uploads, n_tex_bc;   /* this frame's texture uploads, and how many of them went up as BC blocks */
@@ -1474,8 +1482,8 @@ static uint32_t n_tex_uploads, n_tex_bc;   /* this frame's texture uploads, and 
  * bufferRowLength/ImageHeight, in texels and a multiple of the block size) are the padded block
  * grid -- Metal derives the row pitch from the region's width itself. */
 static uint8_t *tring_begin(uint32_t bytes, uint32_t *off); static void tring_end(SDL_GPUCommandBuffer *cmd, uint32_t lo, uint32_t hi); static SDL_GPUTransferBuffer *tring_map_buffer(void);   /* (the staging ring, below) */
-static int upload_texture_bc(TexEntry *e, const GfxTexture *t, int cube, int levels, int layers) {
-	size_t total = 0; uint32_t bsz = (t->format >> 24) == 0x85 || (t->format >> 24) == 0x88 ? 8 : 16;   /* UBC1/UBC4: 8-byte blocks */
+static int upload_texture_bc(TexEntry *e, const GfxTexture *t, int cube, int levels, int layers, int astc) {
+	size_t total = 0; const uint32_t src_bsz = (t->format >> 24) == 0x85 || (t->format >> 24) == 0x88 ? 8 : 16, bsz = astc ? 16 : src_bsz;   /* UBC1/UBC4: 8-byte blocks */
 	GfxTexture lv[16 * 6]; int n = 0;
 	size_t off[16 * 6];
 	for (int l = 0; l < levels && n < 16 * 6; l++) for (int f = 0; f < layers && n < 16 * 6; f++, n++) {
@@ -1493,7 +1501,11 @@ static int upload_texture_bc(TexEntry *e, const GfxTexture *t, int cube, int lev
 		if (!(map = SDL_MapGPUTransferBuffer(gpu(), xb, false))) { SDL_ReleaseGPUTransferBuffer(gpu(), xb); return 0; }
 		src_buf = xb;
 	}
-	for (int i = 0; i < n; i++) gfx_texture_blocks(&lv[i], map + base + off[i]);
+	if (astc) {   /* (through plain memory: the staging ring's is slow to read back) */
+		uint8_t *tmp = malloc((size_t)src_bsz * ((lv[0].width + 3u) / 4) * ((lv[0].height + 3u) / 4));
+		for (int i = 0; tmp && i < n; i++) { gfx_texture_blocks(&lv[i], tmp); bc_astc(tmp, (int)(t->format >> 24) - 0x84, (size_t)((lv[i].width + 3u) / 4) * ((lv[i].height + 3u) / 4), map + base + off[i]); }
+		free(tmp);
+	} else for (int i = 0; i < n; i++) gfx_texture_blocks(&lv[i], map + base + off[i]);
 	if (xb) SDL_UnmapGPUTransferBuffer(gpu(), xb);
 	SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu()); SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cmd);
 	for (int i = 0; i < n; i++) {
@@ -1715,7 +1727,8 @@ static void upload_texture(TexEntry *e, const GfxTexture *t) {
 	}
 	e->layout = (t->u_mode >> 4) & 3;
 	n_tex_uploads++;
-	SDL_GPUTextureFormat bc = tex_bc_format(t, cube);
+	SDL_GPUTextureFormat bc = tex_bc_format(t, cube, e->span);
+	if (bc == SDL_GPU_TEXTUREFORMAT_INVALID && e->tex && e->bc) { SDL_ReleaseGPUTexture(gpu(), e->tex); e->tex = 0; e->bc = 0; }   /* (new bytes ASTC can't say: a transparent BC1 texel) */
 	if (bc != SDL_GPU_TEXTUREFORMAT_INVALID) {
 		/* the cache re-uploads in place only for the same address/format/size, which makes the same
 		 * decision -- unless creating the BC object failed the first time and the entry went RGBA */
@@ -1728,7 +1741,7 @@ static void upload_texture(TexEntry *e, const GfxTexture *t) {
 			e->bc = e->tex != 0;
 		}
 		if (e->tex) {   /* (a failed upload -- no transfer memory -- leaves it unfilled, as the decode path's would) */
-			if (upload_texture_bc(e, t, cube, levels, layers)) n_tex_bc++;
+			if (upload_texture_bc(e, t, cube, levels, layers, bc == SDL_GPU_TEXTUREFORMAT_ASTC_4x4_UNORM)) n_tex_bc++;
 			else fprintf(stderr, "    gpu: BC texture %#x: no transfer buffer (%s)\n", t->data, SDL_GetError());
 			return;
 		}
@@ -2786,7 +2799,7 @@ static GfxTarget scene_target; static int scene_first_draw, scene_soft;
  * scene that stored it left behind, on the GPU, without a round trip through guest memory. When
  * the newest content IS in guest memory (nothing GPU-side has written this surface yet: a capture's
  * recorded buffer, a CPU-rendered scene), the preload passes below write it into the texture. */
-typedef struct { uint32_t key, w, h, ds_stride, fmt; uint8_t type, sx, sy, msx, msy; SDL_GPUTexture *tex, *pre_z, *pre_s; int gpu_newer; uint64_t used, gen, zgen; } DepthEntry;   /* ds_stride: the surface's row stride in guest memory (GfxTarget.ds_stride; the texture is w = the colour stride wide); msx, msy: the surface's samples a texel of the texture across and down (depth_samples); gen: write_clock at its last change of any kind, zgen: at its last change of the depth plane (an X8U24 view reads only that); fmt, type: the surface's SceGxmDepthStencilFormat and layout (GfxTarget.ds_format/ds_type), what a view of it decodes */
+typedef struct { uint32_t key, w, h, ds_stride, fmt; uint8_t type, sx, sy, msx, msy; SDL_GPUTexture *tex, *pre_z, *pre_s; int gpu_newer, keep; uint64_t used, gen, zgen; } DepthEntry;   /* keep: a scene loaded it or a draw sampled it: its passes store it (pass_trim) */   /* ds_stride: the surface's row stride in guest memory (GfxTarget.ds_stride; the texture is w = the colour stride wide); msx, msy: the surface's samples a texel of the texture across and down (depth_samples); gen: write_clock at its last change of any kind, zgen: at its last change of the depth plane (an X8U24 view reads only that); fmt, type: the surface's SceGxmDepthStencilFormat and layout (GfxTarget.ds_format/ds_type), what a view of it decodes */
 #define MAXDEPTHG 32
 static DepthEntry depthsg[MAXDEPTHG]; static uint64_t depthg_clock;
 /* the depth surface's samples per pixel of the scene's depth texture: an MSAA_DOWNSCALE scene draws single-sampled at its colour
@@ -3689,6 +3702,7 @@ void gfx_gpu_begin_scene(const GfxTarget *t) {
 		if (de && de->tex) {
 			scene_depth_entry = de; scene_entry->depth = de->tex;
 			if (t->ds_data && t->ds_force_load) {
+				de->keep = 1;
 				static int no_preload = -1; if (no_preload < 0) no_preload = getenv("RECOMP_GPU_NO_DEPTH_PRELOAD") != 0;
 				/* force-load: the surface as it stands -- on the GPU if a GPU scene wrote it last, else from guest memory */
 				if ((fresh || !de->gpu_newer) && !no_preload) { depth_preload_from_guest(de, t); de->gen = de->zgen = ++write_clock; }
@@ -4516,6 +4530,7 @@ static TexEntry *target_view(const GfxTexture *tex, TargetEntry **exact) {
 	}
 	int d16 = dbest && dbest->fmt == 0x02444000u;   /* a D16 surface, read back as a U16 texture (Unit 13's shadow atlas) */
 	if (dbest && (tex->format & 0xff000000u) != (d16 ? 0x09000000u : 0x15000000u)) dbest = 0;   /* only an X8U24 (or, of D16, a U16) texture reads a depth surface; a scratch depth over a colour target's memory (Unit 13's final pass, never stored) doesn't make that memory depth */
+	if (dbest) dbest->keep = 1;
 	if (!best && !dbest) return 0;   /* (after the filter: a depth surface it ruled out, with no colour target here, went on to read best->kind of a null best -- Uncharted, right after an F2 had dropped every target) */
 	int ex = best && best->addr == tex->data && (best->kind == TK_U8 || best->kind == TK_U8S) && (best->format & 0xF1800000u) == 0 && ((best->format >> 20) & 3) == 0
 	         && (tex->format & ~0x30000u) == 0x0c000000u && ((tex->u_mode >> 4) & 3) == 0 && tex->width == best->width && tex->height == best->height;   /* (the texture's gamma bits aside: the shader's sRGB masks handle them) */
@@ -4740,7 +4755,7 @@ static struct {
 	BatchDraw *d; int n, cap;
 	BatchEvent *ev; int nev, evcap;
 	SDL_GPUTexture *color, *depth;
-	int clear_ds, debug_clear; float clear_z; uint8_t clear_s;
+	int clear_ds, debug_clear, covered; float clear_z; uint8_t clear_s;   /* covered: its first draw overwrites every pixel of the target (draw_covers_target) */
 	int nq; uint32_t qaddr[256]; uint8_t qset[256];   /* the batch's visibility queries: slot k counts into guest word qaddr[k] */
 	SDL_GPUTexture *mv; int mv_clear;   /* the scene's motion target (RECOMP_MV) and whether its pass clears it first */
 } batch;
@@ -4947,7 +4962,7 @@ static int batch_add_view(SDL_GPUTexture *dst, SDL_GPUTexture *src, int from_dep
  * tex1=1 every texture one texel (what the texture reads cost), dup=0|1 and queue=n RECOMP_PRESENT_REPEATS and RECOMP_QUEUED_FRAMES,
  * rs=1.25 the render scale, stc=0|1 RECOMP_GPU_STENCIL_BOX,
  * win=1 the window loop shows the picture without the overlay, win=2 nothing; list=n (a new n) prints the frame's draws, cap=n captures the next frames (F12) */
-int gpu_live_win, gpu_live_dup = -1, gpu_live_queue = -1; static int glive_tex1; static struct { int on, lo, hi, skip, tiny, hist, list, listed, draw; } glive = { -1, 0, 1 << 30, -1, 0, 1, 0, 0, 0 };
+int gpu_live_win, gpu_live_dup = -1, gpu_live_queue = -1; static int glive_tex1, glive_trim = -1; static struct { int on, lo, hi, skip, tiny, hist, list, listed, draw; } glive = { -1, 0, 1 << 30, -1, 0, 1, 0, 0, 0 };
 static void gpu_live_present(void) {
 	static const char *path; static int n;
 	if (glive.on < 0) { path = getenv("RECOMP_GPU_LIVE"); glive.on = path && *path; }
@@ -4956,16 +4971,27 @@ static void gpu_live_present(void) {
 	if (n++ % 30) return;
 	FILE *f = fopen(path, "r"); if (!f) return;
 	char w[64]; int lo = 0, hi = 1 << 30, skip = -1, tiny = 0, hist = 1, win = 0, list = glive.list, dup = -1, queue = -1, tex1 = 0;
-	gpu_live_stc = -1;
+	gpu_live_stc = -1; int trim = -1;
 	while (fscanf(f, "%63s", w) == 1) { char *q = strchr(w, '='); if (!q) continue; *q++ = 0; int v = atoi(q);
 		if (!strcmp(w, "cap")) { static int caps; if (v != caps) { caps = v; if (v) { extern void gfxcap_request(void); gfxcap_request(); } } } else   /* cap=n (a new n): F12's capture */
 		if (!strcmp(w, "rs")) { static double was; const double r = atof(q); if (r != was) { was = r; gfx_gpu_render_scale_request_f(r); } } else   /* rs=1.25: the render scale */
-		if (!strcmp(w, "stc")) gpu_live_stc = v; else if (!strcmp(w, "lo")) lo = v; else if (!strcmp(w, "hi")) hi = v; else if (!strcmp(w, "skip")) skip = v; else if (!strcmp(w, "tiny")) tiny = v; else if (!strcmp(w, "hist")) hist = v; else if (!strcmp(w, "win")) win = v; else if (!strcmp(w, "list")) list = v; else if (!strcmp(w, "dup")) dup = v; else if (!strcmp(w, "queue")) queue = v; else if (!strcmp(w, "tex1")) tex1 = v; }
-	gpu_live_dup = dup; gpu_live_queue = queue; glive_tex1 = tex1;
+		if (!strcmp(w, "trim")) trim = v; else if (!strcmp(w, "stc")) gpu_live_stc = v; else if (!strcmp(w, "lo")) lo = v; else if (!strcmp(w, "hi")) hi = v; else if (!strcmp(w, "skip")) skip = v; else if (!strcmp(w, "tiny")) tiny = v; else if (!strcmp(w, "hist")) hist = v; else if (!strcmp(w, "win")) win = v; else if (!strcmp(w, "list")) list = v; else if (!strcmp(w, "dup")) dup = v; else if (!strcmp(w, "queue")) queue = v; else if (!strcmp(w, "tex1")) tex1 = v; }
+	gpu_live_dup = dup; gpu_live_queue = queue; glive_tex1 = tex1; glive_trim = trim;
 	fclose(f);
 	if (lo != glive.lo || hi != glive.hi || skip != glive.skip || tiny != glive.tiny || hist != glive.hist || win != gpu_live_win || list != glive.list)
 		fprintf(stderr, "gpu live: lo=%d hi=%d skip=%d tiny=%d hist=%d win=%d list=%d\n", lo, hi, skip, tiny, hist, win, list);
 	glive.lo = lo; glive.hi = hi; glive.skip = skip; glive.tiny = tiny; glive.hist = hist; gpu_live_win = win; glive.list = list;
+}
+/* ---- what a pass moves between memory and a tiled GPU's tiles, no more than the picture needs: a colour target isn't loaded when the
+ * pass's first draw overwrites all of it, and a scene's depth/stencil isn't stored at its end when the game didn't ask for it (no force-store: on the
+ * Vita it ends with the scene's tiles) and no scene or draw has read this surface back. Spelunky moved 16 MB a frame for nothing, on a phone whose
+ * memory its GPU was waiting for. RECOMP_GPU_PASS_TRIM=0: every pass loads and stores everything. */
+static uint32_t n_depth_dropped;
+static int pass_trim(void) { static int v = -1; if (v < 0) { const char *e = getenv("RECOMP_GPU_PASS_TRIM"); v = !(e && *e == '0'); } return glive_trim >= 0 ? glive_trim : v; }
+static int glive_whole(void) { return glive.on <= 0 || (glive.lo == 0 && glive.skip < 0 && !glive.tiny); }   /* (no draw left out by RECOMP_GPU_LIVE) */
+static int depth_droppable(void) {   /* the scene's depth/stencil dies with it */
+	return pass_trim() && scene_depth_entry && scene_entry && scene_entry->depth == scene_depth_entry->tex && batch.depth == scene_depth_entry->tex && scene_target.ds_data
+	    && !scene_target.ds_force_store && !scene_depth_entry->keep && !ao_scene && !mv_on() && !fsr_on();
 }
 static int fence_stats_on(void), fence_marks_on(void); static void fence_mark(int present);   /* RECOMP_GPU_FENCE_STATS (defined before apply_render_scale, below) */
 static char fm_tag[320];   /* RECOMP_GPU_FENCE_TRACE: the tag of the next fence mark, what the command buffer held (batch_flush fills it) */
@@ -5085,7 +5111,7 @@ static void batch_flush_body(const char *why) {
 	for (int e = 0; e <= batch.nev; e++) {
 		int end = e < batch.nev ? batch.ev[e].pos : batch.n;
 		if (end > pos) {   /* the scene's draws [pos, end) in one render pass */
-			SDL_GPUColorTargetInfo cti = { .texture = batch.color, .load_op = batch.debug_clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD, .clear_color = (SDL_FColor){0, 1, 0, 1}, .store_op = SDL_GPU_STOREOP_STORE };
+			SDL_GPUColorTargetInfo cti = { .texture = batch.color, .load_op = batch.debug_clear ? SDL_GPU_LOADOP_CLEAR : first && batch.covered && pass_trim() && batch.d[0].pipe->pipe && !batch.d[0].hud && glive_whole() ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_LOAD, .clear_color = (SDL_FColor){0, 1, 0, 1}, .store_op = SDL_GPU_STOREOP_STORE };
 			/* depth/stencil: cleared to the surface's background values by the scene's first pass
 			 * unless force-loaded, loaded otherwise; always stored -- later passes and later scenes
 			 * sharing the surface load it (force_store's guest-memory round trip isn't done: the
@@ -5094,6 +5120,7 @@ static void batch_flush_body(const char *why) {
 			SDL_GPUDepthStencilTargetInfo dti = { .texture = batch.depth, .clear_depth = batch.clear_z, .clear_stencil = batch.clear_s,
 				.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD, .stencil_load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
 				.store_op = SDL_GPU_STOREOP_STORE, .stencil_store_op = SDL_GPU_STOREOP_STORE };
+			if (end == batch.n && !strcmp(why, "end of scene") && depth_droppable()) { dti.store_op = dti.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE; scene_depth_entry->gpu_newer = 0; n_depth_dropped++; }
 			SDL_GPURenderPass *rp = SDL_BeginGPURenderPass(cmd, &cti, 1, batch.depth ? &dti : 0);
 			if (pass_count_on()) pc_scene_pass(&pass_count, first ? 0 : pc_inside);
 			pc_inside = 0;
@@ -6801,6 +6828,10 @@ void gfx_gpu_draw(const GfxDraw *d) {
 		/* an old capture (ds_data 0) clears to 1.0/0, as before */
 		batch.clear_ds = ds_clear; batch.clear_z = scene_target.ds_data ? scene_target.ds_background_depth : 1.0f; batch.clear_s = scene_target.ds_data ? scene_target.ds_background_stencil : 0;
 	}
+	if (batch.n == 1) batch.covered = pass_trim() && !scene_snap && !pipe->fetch && !fs->fzero && !(d->blend.present && ((d->blend.mask & 15) != 15 || d->blend.color_func || d->blend.alpha_func))
+		&& !d->fp_disabled && (!scene_target.depth || (d->depth_func == 7 && d->stencil_func == 7 && !d->two_sided_stencil)) && !d->cull && !(fl && fl->discard_used) && !usse_program_uses_kill(fp)
+		&& vp2.x <= 0 && vp2.y <= 0 && vp2.x + vp2.w >= (float)TSX(scene_entry, scene_entry->width) && vp2.y + vp2.h >= (float)TSY(scene_entry, scene_entry->height)
+		&& sx0 <= 0 && sy0 <= 0 && sx1 >= (int)scene_entry->width && sy1 >= (int)scene_entry->height && gfx_draw_covers_view(d);
 	b->pipe = pipe; b->stencil_ref = d->stencil_ref; b->indexed = indexed; b->nsbuf = vs->nldst || vs_layout_uniform() ? 2 : 1; b->ntsb = ntsb; b->qslot = -1;
 	b->hud = scene_hud && d->viewport_set && !d->viewport_disabled && vp2.w > 0 && hud_classify(d, b->hud_b);   /* the HUD at its native shape (hud_layout, at the flush) */
 	if (b->hud) disp_note(DISP_HUD);
