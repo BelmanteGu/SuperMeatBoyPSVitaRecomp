@@ -75,10 +75,10 @@ final class GameFiles {
         return new File(dir, name);
     }
 
-    // ---- .zip / .vpk
+    // ---- .zip / .vpk   (buffered: ZipInputStream itself reads 512 bytes at a time)
     private void unzip(FileChannel f, File dir) throws IOException {
         f.position(0); final long all = Math.max(1, f.size());
-        try (ZipInputStream z = new ZipInputStream(new At(f, 0, all))) {
+        try (ZipInputStream z = new ZipInputStream(new java.io.BufferedInputStream(new At(f, 0, all), 1 << 18))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 File o = target(dir, e.getName()); if (e.isDirectory()) { o.mkdirs(); continue; }
                 o.getParentFile().mkdirs();
